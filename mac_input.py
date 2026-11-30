@@ -37,6 +37,12 @@ MODIFIER_FLAGS = {
     "control": Quartz.kCGEventFlagMaskControl,
 }
 
+MODIFIER_KEY_CODES = {
+    "command": 55,
+    "shift": 56,
+    "control": 59,
+}
+
 MOUSE_BUTTONS = {
     "left": (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp, Quartz.kCGMouseButtonLeft),
     "right": (Quartz.kCGEventRightMouseDown, Quartz.kCGEventRightMouseUp, Quartz.kCGMouseButtonRight),
@@ -54,8 +60,14 @@ def accessibility_granted(prompt=True):
     return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
 
 
-def post(event):
+def post(event, flags=0):
+    if flags is not None:
+        Quartz.CGEventSetFlags(event, flags)
     Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+
+def post_key(key_code, pressed, flags=0):
+    post(Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed), flags)
 
 
 class MacInput:
@@ -135,17 +147,19 @@ class MacInput:
     def press_key(self, name):
         key_code = KEY_CODES[name]
         for pressed in (True, False):
-            post(Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed))
+            post_key(key_code, pressed)
 
     def press_shortcut(self, name):
         key_code, modifiers = SHORTCUTS[name]
         flags = 0
         for modifier in modifiers:
             flags |= MODIFIER_FLAGS[modifier]
-        for pressed in (True, False):
-            event = Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed)
-            Quartz.CGEventSetFlags(event, flags)
-            post(event)
+            post_key(MODIFIER_KEY_CODES[modifier], True, flags)
+        post_key(key_code, True, flags)
+        post_key(key_code, False, flags)
+        for modifier in reversed(modifiers):
+            flags &= ~MODIFIER_FLAGS[modifier]
+            post_key(MODIFIER_KEY_CODES[modifier], False, flags)
 
     def type_text(self, text):
         for character in text:
@@ -160,4 +174,4 @@ class MacInput:
             event = NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
                 SYSTEM_DEFINED_EVENT, (0, 0), flags, 0, 0, None, AUX_CONTROL_SUBTYPE, (key << 16) | (state << 8), -1
             )
-            post(event.CGEvent())
+            post(event.CGEvent(), flags=None)
