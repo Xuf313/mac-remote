@@ -24,6 +24,7 @@ MEDIA_KEYS = {
 
 ARROW_KEY_FLAGS = Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad
 ARROW_KEY_CODES = {123, 124, 125, 126}
+FUNCTION_KEY_CODES = {103}
 
 SHORTCUTS = {
     "browser_back": (33, ("command",)),
@@ -34,6 +35,11 @@ SHORTCUTS = {
     "next_space": (124, ("control",)),
     "fullscreen": (3, ("control", "command")),
     "close_window": (13, ("command",)),
+    "screenshot": (20, ("command", "shift")),
+    "record_screen": (23, ("command", "shift")),
+    "stop_recording": (53, ("control", "command")),
+    "mission_control": (126, ("control",)),
+    "show_desktop": (103, ()),
 }
 
 MODIFIER_FLAGS = {
@@ -162,6 +168,7 @@ class MacInput:
             flags |= MODIFIER_FLAGS[modifier]
             post_key(MODIFIER_KEY_CODES[modifier], True, flags)
         key_flags = flags | (ARROW_KEY_FLAGS if key_code in ARROW_KEY_CODES else 0)
+        key_flags |= Quartz.kCGEventFlagMaskSecondaryFn if key_code in FUNCTION_KEY_CODES else 0
         post_key(key_code, True, key_flags)
         post_key(key_code, False, key_flags)
         for modifier in reversed(modifiers):

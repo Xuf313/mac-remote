@@ -105,6 +105,40 @@ body.trackpad #lock-button { visibility: hidden; }
 .browser-bar button.pressed { background: var(--key-pressed); }
 .browser-bar svg.glyph { width: 22px; height: 22px; }
 .bar-divider { width: .5px; height: 22px; background: var(--separator); }
+.pages { overflow: clip; margin: 0 -20px; touch-action: pan-y; }
+.pages-track { display: flex; transition: transform .38s cubic-bezier(.32, .72, 0, 1); }
+.page { flex: 0 0 100%; padding: 0 20px; min-width: 0; }
+.page-remote { display: flex; flex-direction: column; gap: 18px; }
+.deck { height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { border-radius: 20px; background: var(--key); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 6px; transition: background .12s, transform .12s; }
+.tile span { font-size: 12px; font-weight: 500; line-height: 1.15; text-align: center; }
+.tile svg.glyph { width: 28px; height: 28px; }
+.tile.pressed { background: var(--key-pressed); transform: scale(.97); }
+.tile.danger svg.glyph { color: var(--red); }
+.page-dots { align-self: center; display: flex; align-items: center; gap: 2px; padding: 0 8px; height: 28px; margin: -8px 0 -6px; border-radius: 14px; background: var(--key); touch-action: none; }
+.page-dots button { width: 26px; height: 28px; display: grid; place-items: center; }
+.page-dots button::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tertiary-label); transition: background .2s; }
+.page-dots button[aria-current=true]::after { background: var(--label); }
+.action-sheet { top: calc(env(safe-area-inset-top) + 44px); max-height: none; overflow: hidden; display: flex; flex-direction: column; border-radius: 12px 12px 0 0; }
+body.action-open #action-scrim { opacity: 1; pointer-events: auto; }
+body.action-open .action-sheet { transform: none; }
+.sheet-header .cancel { justify-self: start; color: var(--blue); font-weight: 400; padding: 8px 4px; }
+#action-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.field { width: 100%; height: 44px; border: 0; border-radius: 10px; padding: 0 14px; background: var(--cell); color: var(--label); font: 17px -apple-system, system-ui, sans-serif; -webkit-user-select: text; user-select: text; outline: none; }
+.field-row { display: flex; gap: 10px; }
+.field-row button { flex: none; height: 44px; padding: 0 18px; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 600; }
+.list { flex: 1; min-height: 0; overflow-y: auto; border-radius: 10px; background: var(--cell); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.list:empty { display: none; }
+.list-label { font-size: 13px; text-transform: uppercase; color: var(--secondary-label); margin: 4px 16px -4px; }
+.list button { display: block; width: 100%; text-align: left; padding: 11px 16px; touch-action: manipulation; }
+.list button + button { box-shadow: inset 16px 0 0 var(--cell), inset 0 .5px 0 var(--separator); }
+.list button small { display: block; font-size: 13px; color: var(--secondary-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list button.pressed, .list button:active { background: var(--key-pressed); }
+.empty-note { color: var(--secondary-label); font-size: 15px; text-align: center; padding: 18px 0; }
+.big-button { width: 100%; height: 54px; border-radius: 14px; background: var(--cell); font-weight: 600; touch-action: manipulation; }
+.big-button.danger { background: var(--red); color: #fff; }
+.front-app { text-align: center; color: var(--secondary-label); margin: 8px 0 6px; }
+.front-app b { display: block; color: var(--label); font-size: 22px; margin-top: 4px; }
 .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 60px 60px; gap: 14px 0; justify-items: center; }
 .labelled { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .labelled small { font-size: 12px; color: var(--secondary-label); }
@@ -187,7 +221,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 #offline .actions { margin-top: auto; padding-top: 20px; }
 #offline .actions button { width: 100%; height: 50px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 600; }
 .offscreen { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
-@media (max-height: 640px) { body { gap: 10px; } .browser-bar { height: 40px; } .browser-bar button { height: 34px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
+@media (max-height: 640px) { body { gap: 10px; } .page-remote { gap: 10px; } .deck { gap: 8px; } .tile svg.glyph { width: 24px; height: 24px; } .browser-bar { height: 40px; } .browser-bar button { height: 34px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ripple { animation: none; } .sheet, .switch::after { transition: none; } }
 </style>
 </head>
@@ -218,6 +252,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <symbol id="g-space-next" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 8.5h19M10.5 11l3 2.5-3 2.5"/></symbol>
   <symbol id="g-fullscreen" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M4.5 4.5l5 5M19.5 4.5l-5 5M19.5 19.5l-5-5M4.5 19.5l5-5"/></symbol>
   <symbol id="g-close" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M9.5 11.5l5 5M14.5 11.5l-5 5"/></symbol>
+  <symbol id="g-screenshot" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="g-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle class="solid" cx="12" cy="12" r="4"/></symbol>
+  <symbol id="g-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><rect class="solid" x="9" y="9" width="6" height="6" rx="1.2"/></symbol>
+  <symbol id="g-mission" viewBox="0 0 24 24"><rect x="3" y="4.5" width="8" height="6" rx="1.5"/><rect x="13" y="4.5" width="8" height="6" rx="1.5"/><rect x="3" y="13.5" width="8" height="6" rx="1.5"/><rect x="13" y="13.5" width="8" height="6" rx="1.5"/></symbol>
+  <symbol id="g-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20h7M12 16.5V20M3 13h3M18 13h3"/></symbol>
+  <symbol id="g-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="g-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></symbol>
+  <symbol id="g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/></symbol>
+  <symbol id="g-quit" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.8a7 7 0 1 0 9.6 0"/></symbol>
   <symbol id="g-remote" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.6"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></symbol>
   <symbol id="g-hand" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0v3.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.3 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></symbol>
   <symbol id="g-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="solid" d="M10 8.6v6.8a.5.5 0 0 0 .77.42l5.2-3.4a.5.5 0 0 0 0-.84l-5.2-3.4A.5.5 0 0 0 10 8.6z"/></symbol>
@@ -264,6 +307,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   </div>
 </div>
 
+<div class="pages" id="pages">
+<div class="pages-track" id="pages-track">
+<div class="page page-remote">
 <div class="browser-bar" role="group" aria-label="Browser and windows">
   <button data-shortcut="browser_back" aria-label="Go back"><svg class="glyph"><use href="#g-arrow-left"/></svg></button>
   <button data-shortcut="browser_forward" aria-label="Go forward"><svg class="glyph"><use href="#g-arrow-right"/></svg></button>
@@ -293,8 +339,31 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <button class="key primary" data-media="play_pause" aria-label="Play or pause"><svg class="glyph"><use href="#g-play-pause"/></svg></button>
   <button class="key" data-media="next" aria-label="Next"><svg class="glyph"><use href="#g-next"/></svg></button>
 </div>
+</div>
+<div class="page page-deck">
+<div class="deck">
+  <button class="tile" data-deck="screenshot"><svg class="glyph"><use href="#g-screenshot"/></svg><span>Screenshot</span></button>
+  <button class="tile" data-deck="record"><svg class="glyph"><use href="#g-record"/></svg><span>Record Screen</span></button>
+  <button class="tile" data-deck="stopRecording"><svg class="glyph"><use href="#g-stop"/></svg><span>Stop Recording</span></button>
+  <button class="tile" data-deck="missionControl"><svg class="glyph"><use href="#g-mission"/></svg><span>Mission Control</span></button>
+  <button class="tile" data-deck="showDesktop"><svg class="glyph"><use href="#g-desktop"/></svg><span>Show Desktop</span></button>
+  <button class="tile" data-deck="find"><svg class="glyph"><use href="#g-find"/></svg><span>Find in Finder</span></button>
+  <button class="tile" data-deck="openApp"><svg class="glyph"><use href="#g-apps"/></svg><span>Open App</span></button>
+  <button class="tile" data-deck="openWebsite"><svg class="glyph"><use href="#g-globe"/></svg><span>Open Website</span></button>
+  <button class="tile danger" data-deck="quit"><svg class="glyph"><use href="#g-quit"/></svg><span>Quit</span></button>
+</div>
+</div>
+</div>
+</div>
+<div class="page-dots" id="page-dots"><button data-page="0" aria-label="Remote page"></button><button data-page="1" aria-label="Deck page"></button></div>
 
 <div class="scrim" id="scrim"></div>
+<div class="scrim" id="action-scrim"></div>
+<section class="sheet action-sheet" id="action-sheet" aria-label="Action">
+  <div class="grabber"></div>
+  <div class="sheet-header"><button id="action-cancel" class="cancel">Cancel</button><strong id="action-title"></strong><span></span></div>
+  <div id="action-body"></div>
+</section>
 <section class="sheet" id="sheet" aria-label="Settings">
   <div class="grabber"></div>
   <div class="sheet-header"><span></span><strong>Settings</strong><button id="done-button">Done</button></div>
@@ -469,7 +538,7 @@ function writeStored(key, value) {
 function haptic() {
   if (navigator.vibrate) {
     navigator.vibrate(8);
-  } else if (document.activeElement !== keyboardInput) {
+  } else if (!document.activeElement || document.activeElement.tagName !== "INPUT") {
     hapticLabel.click();
   }
 }
@@ -495,6 +564,9 @@ function connect() {
       if (message.type === "screen" && message.width > 0) screenWidth = message.width;
       if (message.type === "pong") recordRoundTrip(message.sent);
       if (message.type === "preview") loadPreview(message.version);
+      if (message.type === "apps") renderAppList(message.names);
+      if (message.type === "frontApp") renderQuitChoices(message.app);
+      if (message.type === "findResults") renderFindResults(message.id, message.results);
       if (message.type === "nowPlaying") {
         macNowPlaying = message.info;
         updateNowPlayingMetadata();
@@ -1294,6 +1366,224 @@ nowPlayingSwitch.addEventListener("click", async () => {
   writeStored("nowPlaying", nowPlayingEnabled ? 1 : 0);
 });
 
+const pagesTrack = document.getElementById("pages-track");
+const pageDots = [...document.querySelectorAll("#page-dots button")];
+const actionTitle = document.getElementById("action-title");
+const actionBody = document.getElementById("action-body");
+const SWIPE_DISTANCE_PX = 40;
+let currentPage = 0;
+let pageSwipe = null;
+let installedApps = [];
+let latestFindId = 0;
+let findTimer = null;
+let frontApp = null;
+
+function showPage(index) {
+  currentPage = index;
+  pagesTrack.style.transform = `translateX(${-index * 100}%)`;
+  pageDots.forEach((dot, dotIndex) => dot.setAttribute("aria-current", String(dotIndex === index)));
+}
+
+pageDots.forEach((dot, index) => dot.addEventListener("click", () => { haptic(); showPage(index); }));
+
+function startPageSwipe(event) {
+  const touch = event.touches[0];
+  const startedOnRemoteKey = currentPage === 0 && event.target.closest("button") && !event.target.closest("#page-dots");
+  pageSwipe = startedOnRemoteKey || event.touches.length > 1 ? null : { x: touch.clientX, y: touch.clientY };
+}
+
+function movePageSwipe(event) {
+  if (!pageSwipe) return;
+  const touch = event.touches[0];
+  const deltaX = touch.clientX - pageSwipe.x;
+  const deltaY = touch.clientY - pageSwipe.y;
+  if (Math.abs(deltaX) > SWIPE_DISTANCE_PX && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+    const nextPage = deltaX < 0 ? Math.min(1, currentPage + 1) : Math.max(0, currentPage - 1);
+    if (nextPage !== currentPage) {
+      haptic();
+      showPage(nextPage);
+    }
+    pageSwipe = null;
+  }
+}
+
+[document.getElementById("pages"), document.getElementById("page-dots")].forEach(element => {
+  element.addEventListener("touchstart", startPageSwipe, { passive: true });
+  element.addEventListener("touchmove", movePageSwipe, { passive: true });
+});
+
+function readRecent(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
+}
+
+function rememberRecent(key, value) {
+  const recent = [value, ...readRecent(key).filter(item => item !== value)].slice(0, 8);
+  try { localStorage.setItem(key, JSON.stringify(recent)); } catch {}
+}
+
+function escapeText(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+}
+
+function openActionSheet(title, html) {
+  actionTitle.textContent = title;
+  actionBody.innerHTML = html;
+  document.body.classList.add("action-open");
+}
+
+function closeActionSheet() {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();
+  document.body.classList.remove("action-open");
+}
+
+document.getElementById("action-cancel").addEventListener("click", closeActionSheet);
+document.getElementById("action-scrim").addEventListener("click", closeActionSheet);
+
+function deckAction(action, details = {}) {
+  send({ type: "deck", action, ...details });
+}
+
+function listButton(attributes, title, detail) {
+  return `<button ${attributes}>${escapeText(title)}${detail ? `<small>${escapeText(detail)}</small>` : ""}</button>`;
+}
+
+function renderAppList(names) {
+  installedApps = names || [];
+  const list = document.getElementById("app-list");
+  if (!list) return;
+  const query = document.getElementById("app-search").value.trim().toLowerCase();
+  const recent = readRecent("recentApps").filter(name => installedApps.includes(name));
+  const matching = installedApps.filter(name => name.toLowerCase().includes(query));
+  const ordered = query ? matching : [...recent, ...installedApps.filter(name => !recent.includes(name))];
+  list.innerHTML = ordered.length
+    ? ordered.map(name => listButton(`data-app="${escapeText(name)}"`, name, !query && recent.includes(name) ? "Recent" : "")).join("")
+    : `<p class="empty-note">${installedApps.length ? "No matching apps" : "Loading apps…"}</p>`;
+}
+
+function openAppSheet() {
+  openActionSheet("Open App", `<input class="field" id="app-search" type="search" placeholder="Search apps" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="list" id="app-list"></div>`);
+  const search = document.getElementById("app-search");
+  search.addEventListener("input", () => renderAppList(installedApps));
+  document.getElementById("app-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-app]");
+    if (!button) return;
+    deckAction("openApp", { name: button.dataset.app });
+    rememberRecent("recentApps", button.dataset.app);
+    closeActionSheet();
+  });
+  renderAppList(installedApps);
+  deckAction("listApps");
+  search.focus();
+}
+
+function websiteAddress(input) {
+  const text = input.trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) return text;
+  if (!/\s/.test(text) && /^[^\s/]+\.[a-z]{2,}(\/.*)?$/i.test(text)) return `https://${text}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
+}
+
+function siteLabel(address) {
+  const search = address.match(/^https:\/\/www\.google\.com\/search\?q=(.*)$/);
+  if (search) return `Search "${decodeURIComponent(search[1])}"`;
+  return address.replace(/^https?:\/\//, "");
+}
+
+function openWebsiteSheet() {
+  const recent = readRecent("recentSites");
+  openActionSheet("Open Website", `<form class="field-row" id="site-form" novalidate><input class="field" id="site-input" type="text" inputmode="url" placeholder="Website or search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form>${recent.length ? '<p class="list-label">Recent</p>' : ""}<div class="list" id="site-list">${recent.map(site => listButton(`data-site="${escapeText(site)}"`, siteLabel(site), "")).join("")}</div>`);
+  const openSite = address => {
+    if (!address) return;
+    deckAction("openUrl", { url: address });
+    rememberRecent("recentSites", address);
+    closeActionSheet();
+  };
+  document.getElementById("site-form").addEventListener("submit", event => {
+    event.preventDefault();
+    openSite(websiteAddress(document.getElementById("site-input").value));
+  });
+  document.getElementById("site-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-site]");
+    if (button) openSite(button.dataset.site);
+  });
+  document.getElementById("site-input").focus();
+}
+
+function renderQuitChoices(app) {
+  frontApp = app;
+  const body = document.getElementById("quit-body");
+  if (!body) return;
+  if (!app) {
+    body.innerHTML = '<p class="empty-note">Couldn\'t tell which app is in front.</p>';
+    return;
+  }
+  const name = escapeText(app.name);
+  body.innerHTML = `<p class="front-app">In front on the Mac<b>${name}</b></p><button class="big-button danger" id="quit-app-button">Quit ${name}</button><button class="big-button" id="close-window-button">Close ${name}'s Window</button>`;
+  document.getElementById("quit-app-button").addEventListener("click", () => { haptic(); deckAction("quitApp", { pid: frontApp.pid }); closeActionSheet(); });
+  document.getElementById("close-window-button").addEventListener("click", () => { haptic(); deckAction("closeWindow", { pid: frontApp.pid }); closeActionSheet(); });
+}
+
+function openQuitSheet() {
+  openActionSheet("Quit", '<div id="quit-body" style="display:grid;gap:12px"><p class="empty-note">Checking which app is in front…</p></div>');
+  deckAction("frontApp");
+}
+
+function renderFindResults(id, results) {
+  if (id !== latestFindId) return;
+  const list = document.getElementById("find-list");
+  if (!list) return;
+  list.innerHTML = results && results.length
+    ? results.map(result => listButton(`data-path="${escapeText(result.path)}"`, result.name, result.folder)).join("")
+    : '<p class="empty-note">Nothing found</p>';
+}
+
+function openFindSheet() {
+  openActionSheet("Find in Finder", `<input class="field" id="find-input" type="search" placeholder="File or folder name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><div class="list" id="find-list"></div>`);
+  const input = document.getElementById("find-input");
+  input.addEventListener("input", () => {
+    clearTimeout(findTimer);
+    const query = input.value.trim();
+    if (!query) {
+      document.getElementById("find-list").innerHTML = "";
+      return;
+    }
+    findTimer = setTimeout(() => {
+      latestFindId += 1;
+      deckAction("find", { query, id: latestFindId });
+    }, 300);
+  });
+  document.getElementById("find-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-path]");
+    if (!button) return;
+    deckAction("reveal", { path: button.dataset.path });
+    closeActionSheet();
+  });
+  input.focus();
+}
+
+const deckActions = {
+  screenshot: () => send({ type: "shortcut", name: "screenshot" }),
+  record: () => send({ type: "shortcut", name: "record_screen" }),
+  stopRecording: () => send({ type: "shortcut", name: "stop_recording" }),
+  missionControl: () => deckAction("missionControl"),
+  showDesktop: () => deckAction("showDesktop"),
+  find: openFindSheet,
+  openApp: openAppSheet,
+  openWebsite: openWebsiteSheet,
+  quit: openQuitSheet,
+};
+
+document.querySelectorAll("[data-deck]").forEach(tile => {
+  tile.addEventListener("pointerdown", () => tile.classList.add("pressed"));
+  ["pointerup", "pointercancel", "pointerleave"].forEach(type => tile.addEventListener(type, () => tile.classList.remove("pressed")));
+  tile.addEventListener("click", () => {
+    haptic();
+    deckActions[tile.dataset.deck]();
+  });
+});
+
+showPage(0);
 setMode(mode);
 applyPreviewSetting();
 connect();

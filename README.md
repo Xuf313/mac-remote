@@ -63,6 +63,21 @@ Settings (•••): pointer speed (how far you turn to cross the screen), Alwa
 
 `--port 9000` to change port, `--dry-run` to test without controlling the Mac.
 
+## Second page (deck)
+
+Swipe left on the page dots under the keys (or tap the right dot) for a grid of one-tap actions; swipe anywhere on it to
+go back:
+
+| Tile | What it does on the Mac |
+|---|---|
+| Screenshot | ⌘⇧3, saved wherever your screenshots go |
+| Record Screen / Stop Recording | ⌘⇧5 recording toolbar (click Record with the pointer) / ⌃⌘Esc |
+| Mission Control / Show Desktop | Opens Mission Control directly |
+| Find in Finder | Type a name; results from Spotlight appear on the phone, tap one to show it in Finder |
+| Open App | Pick from the Mac's apps every time (search, recent first) |
+| Open Website | Type an address or a search every time (recent list below) |
+| Quit | Shows the app in front: quit it, or close its window |
+
 ## Away from home (Tailscale)
 
 Install [Tailscale](https://tailscale.com) on the Mac and the iPhone, sign in with the same account, and open

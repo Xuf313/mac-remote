@@ -15,6 +15,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from away import KeepAwake, ScreenPreview
+from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -166,7 +167,7 @@ async def broadcast_preview(connections, version):
             connections.discard(connection)
 
 
-def build_app(controller, token):
+def build_app(controller, token, deck):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
@@ -214,6 +215,36 @@ def build_app(controller, token):
             else:
                 preview.unsubscribe(connection)
 
+    async def handle_deck(connection, message):
+        try:
+            await run_deck_action(connection, message)
+        except Exception:
+            log.exception("Deck action failed: %s", message.get("action"))
+
+    async def run_deck_action(connection, message):
+        action = message.get("action")
+        if action == "listApps":
+            await connection.send_json({"type": "apps", "names": await deck.list_apps()})
+        elif action == "openApp":
+            await deck.open_app(str(message.get("name", "")))
+        elif action == "openUrl":
+            await deck.open_url(str(message.get("url", "")))
+        elif action == "missionControl":
+            await deck.mission_control()
+        elif action == "showDesktop":
+            await deck.mission_control(show_desktop=True)
+        elif action == "frontApp":
+            await connection.send_json({"type": "frontApp", "app": await deck.front_app()})
+        elif action == "quitApp":
+            await deck.quit_app(int(message["pid"]))
+        elif action == "closeWindow":
+            await deck.close_window(int(message["pid"]))
+        elif action == "find":
+            results = await deck.find(str(message.get("query", "")))
+            await connection.send_json({"type": "findResults", "id": message.get("id"), "results": results})
+        elif action == "reveal":
+            await deck.reveal(str(message.get("path", "")))
+
     async def index(request):
         return web.FileResponse(INDEX_FILE, headers={"Cache-Control": "no-store"})
 
@@ -237,7 +268,10 @@ def build_app(controller, token):
                 continue
             try:
                 message = json.loads(frame.data)
-                if message["type"] in ("seek", "seekTo"):
+                if message["type"] == "deck":
+                    background_tasks.add(asyncio.create_task(handle_deck(connection, message)))
+                    background_tasks.difference_update({task for task in background_tasks if task.done()})
+                elif message["type"] in ("seek", "seekTo"):
                     background_tasks.add(asyncio.create_task(handle_now_playing_message(connection, message)))
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
                 elif message["type"] == "nowPlaying":
@@ -315,6 +349,7 @@ def main():
     app_startup_tasks = []
     if arguments.dry_run:
         controller = DryRunInput()
+        deck = DryRunDeck()
     else:
         from mac_input import MacInput, accessibility_granted
 
@@ -326,10 +361,11 @@ def main():
                 "turn on Terminal (when run by hand) or python3 (when run as a login service)."
             )
         controller = MacInput()
+        deck = MacDeck(controller.press_shortcut)
 
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-    app = build_app(controller, token)
+    app = build_app(controller, token, deck)
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,
