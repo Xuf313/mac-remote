@@ -51,6 +51,8 @@ the Mac, even with the iPhone locked. It plays a silent audio track to do this, 
   the arrow keys.
   Safari: Settings → Advanced → "Show features for web developers", then Develop → **Allow JavaScript from Apple Events**.
   Chrome/Brave/Edge: View → Developer → **Allow JavaScript from Apple Events**.
+  Dia: double-click **make-dia-launcher.command** once, then open Dia with the "Dia (Remote)" app it creates
+  (Dia only allows this when started with `--enable-applescript-javascript`).
 - Netflix: skipping always uses the arrow keys (Netflix breaks if a script changes the position).
 
 Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
