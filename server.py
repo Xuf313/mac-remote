@@ -22,6 +22,9 @@ log = logging.getLogger("remote")
 
 
 class DryRunInput:
+    def screen_size(self):
+        return 1920, 1080
+
     def __getattr__(self, name):
         return lambda *arguments: log.info("%s%s", name, arguments)
 
@@ -139,6 +142,8 @@ def build_app(controller, token):
         connection = web.WebSocketResponse(heartbeat=10)
         await connection.prepare(request)
         log.info("Remote connected from %s", request.remote)
+        screen_width, screen_height = controller.screen_size()
+        await connection.send_json({"type": "screen", "width": screen_width, "height": screen_height})
         async for frame in connection:
             if frame.type != WSMsgType.TEXT:
                 continue

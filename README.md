@@ -19,15 +19,22 @@ If the status stays "Connecting…": open `https://<mac-ip>:8443/remote.crt` on 
 
 ## Controls
 
-| Action | Gesture |
-|---|---|
-| Aim | Hold the pad, move the phone (or toggle **Always aim**) |
-| Click / double-click | Tap / double-tap pad |
-| Right click | Two-finger tap or **Right click** |
-| Scroll | Swipe on pad |
-| Drag | Hold **Hold to drag** while moving the phone |
-| Arrows, OK (Return), Back (Esc), Tab, Space, Delete | D-pad |
-| Media / volume | Bottom rows (system media keys) |
-| Typing | **Keyboard** |
+Switch between **Point** and **Trackpad** at the top.
+
+**Point** works like a presentation pointer: the cursor follows where the top of the iPhone points.
+It uses the phone's fused orientation (gyroscope + gravity), smoothed with a One Euro filter,
+at a fixed angle-to-pixel ratio, so pointing back to the same spot returns the cursor to the same place.
+If aim and cursor drift apart, point at the middle of the screen and press **Center**.
+
+| Action | Point | Trackpad |
+|---|---|---|
+| Move cursor | Hold touch area and aim (or **Always aim**) | Drag one finger |
+| Click / double-click | Tap / double-tap | Tap / double-tap |
+| Right click | Two-finger tap | Two-finger tap |
+| Scroll | Swipe | Two-finger drag |
+| Drag | Hold the move key while aiming | Hold the move key while dragging a finger |
+
+Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
+Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
 
 `--port 9000` to change port, `--dry-run` to test without controlling the Mac.

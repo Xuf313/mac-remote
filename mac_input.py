@@ -61,6 +61,10 @@ class MacInput:
         bottom = max(rectangle.origin.y + rectangle.size.height for rectangle in rectangles)
         return left, top, right - 1, bottom - 1
 
+    def screen_size(self):
+        bounds = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        return int(bounds.size.width), int(bounds.size.height)
+
     def warp_to(self, target_x, target_y, step_x=0, step_y=0):
         if self.left_button_held:
             event_type = Quartz.kCGEventLeftMouseDragged
