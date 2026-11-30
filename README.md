@@ -41,14 +41,17 @@ If aim and cursor drift apart, point at the middle of the screen and press **Cen
 | Drag | Hold the move key while aiming | Hold the move key while dragging a finger |
 
 **Dynamic Island / Lock Screen:** Settings (•••) → Media Controls. The iPhone's Now Playing then shows what is
-playing on the Mac (Spotify, Apple Music, or YouTube in Safari/Dia/Chrome/Arc/Brave/Edge) with its artwork and progress.
-Play/pause, skip back/forward and dragging the progress bar control the Mac, even with the iPhone locked.
-It plays a silent audio track to do this, so it stops music playing on the iPhone.
+playing on the Mac with its artwork and progress: Spotify, Apple Music, or video/audio on any website in the front
+tab of Safari, Dia, Chrome, Arc, Brave or Edge. Play/pause, skip back/forward and dragging the progress bar control
+the Mac, even with the iPhone locked. It plays a silent audio track to do this, so it stops music on the iPhone.
 
-- The first time, macOS asks whether Python may control Spotify/Music/Safari: click **OK**.
-- YouTube progress and exact seeking need one browser setting (otherwise skip uses the arrow keys):
+- The first time, macOS asks whether Python may control Spotify/Music/your browser: click **OK**.
+- Websites need the browser to allow page scripts from Apple Events (title, artwork and progress for any site,
+  exact seeking). Without it, YouTube shows title + thumbnail, known streaming sites show their title, and skip uses
+  the arrow keys.
   Safari: Settings → Advanced → "Show features for web developers", then Develop → **Allow JavaScript from Apple Events**.
   Chrome/Brave/Edge: View → Developer → **Allow JavaScript from Apple Events**.
+- Netflix: skipping always uses the arrow keys (Netflix breaks if a script changes the position).
 
 Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
