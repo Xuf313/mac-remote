@@ -33,6 +33,7 @@ SHORTCUTS = {
     "previous_space": (123, ("control",)),
     "next_space": (124, ("control",)),
     "fullscreen": (3, ("control", "command")),
+    "close_window": (13, ("command",)),
 }
 
 MODIFIER_FLAGS = {
