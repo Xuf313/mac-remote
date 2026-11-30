@@ -37,7 +37,7 @@ else
   PROJECT_DIR="$INSTALL_ROOT/app"
   WORK_DIR="$(mktemp -d)"
   trap 'rm -rf "$WORK_DIR"' EXIT
-  say "Downloading Mac Remote ($VERSION)…"
+  say "Downloading Mac Remote ($VERSION)..."
   curl -fsSL "$DOWNLOAD_BASE/mac-remote.tar.gz" -o "$WORK_DIR/mac-remote.tar.gz"
   curl -fsSL "$DOWNLOAD_BASE/mac-remote.tar.gz.sha256" -o "$WORK_DIR/mac-remote.tar.gz.sha256"
   (cd "$WORK_DIR" && shasum -a 256 -c mac-remote.tar.gz.sha256 >/dev/null) || { say "Download check failed. Nothing was installed."; exit 1; }
@@ -47,7 +47,7 @@ else
 fi
 
 cd "$PROJECT_DIR"
-say "Installing Mac Remote in ${PROJECT_DIR}…"
+say "Installing Mac Remote in ${PROJECT_DIR}..."
 if [ ! -x .venv/bin/python3 ]; then
   python3 -m venv .venv
 fi
@@ -56,7 +56,7 @@ fi
 
 ADAPTER_DIR="vendor/mediaremote-adapter"
 if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$ADAPTER_DIR" rev-parse HEAD 2>/dev/null)" != "$ADAPTER_COMMIT" ]; then
-  say "Building the Now Playing helper (one time, about a minute)…"
+  say "Building the Now Playing helper (one time, about a minute)..."
   rm -rf "$ADAPTER_DIR"
   mkdir -p vendor
   if command -v git >/dev/null \
@@ -76,7 +76,7 @@ APP_EXECUTABLE="$APP_BUNDLE/Contents/MacOS/Mac Remote"
 LAUNCHER_FINGERPRINT="$(cat launcher/launcher.c assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
 if command -v clang >/dev/null && command -v codesign >/dev/null; then
   if [ ! -x "$APP_EXECUTABLE" ] || [ "$(cat "$APP_BUNDLE/Contents/Resources/fingerprint" 2>/dev/null)" != "$LAUNCHER_FINGERPRINT" ]; then
-    say "Building the Mac Remote app…"
+    say "Building the Mac Remote app..."
     rm -rf "$APP_BUNDLE"
     mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
     clang -O2 -o "$APP_EXECUTABLE" launcher/launcher.c
@@ -180,5 +180,5 @@ Anyone with that link can control this Mac. Keep it private; to change it, run:
   "$PROJECT_DIR/.venv/bin/python3" "$PROJECT_DIR/server.py" --reset-token
 
 Show the link again: $( [ "$PROJECT_DIR" = "$INSTALL_ROOT/app" ] && echo "~/Applications/Mac Remote/show-link.command" || echo "show-link.command" )
-Remove: uninstall.command   ·   Log: $LOG_FILE
+Remove: uninstall.command   |   Log: $LOG_FILE
 TEXT
