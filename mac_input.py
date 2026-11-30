@@ -35,6 +35,7 @@ SHORTCUTS = {
     "next_space": (124, ("control",)),
     "fullscreen": (3, ("control", "command")),
     "close_window": (13, ("command",)),
+    "quit_app": (12, ("command",)),
     "screenshot": (20, ("command", "shift")),
     "record_screen": (23, ("command", "shift")),
     "stop_recording": (53, ("control", "command")),

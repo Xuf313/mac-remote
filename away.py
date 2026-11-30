@@ -5,6 +5,7 @@ import struct
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 KEEP_AWAKE_GRACE_SECONDS = 30 * 60
 PREVIEW_MIN_INTERVAL_SECONDS = 0.1
@@ -13,6 +14,12 @@ PREVIEW_MIN_WIDTH_PIXELS = 320
 PREVIEW_MAX_WIDTH_PIXELS = 1600
 PREVIEW_DEFAULT_WIDTH_PIXELS = 1000
 PREVIEW_JPEG_QUALITY = 0.6
+STREAM_FRAME_RATE = 60
+STREAM_BIT_RATE = 8_000_000
+STREAM_MAX_WIDTH_PIXELS = 1600
+STREAM_KEYFRAME_COOLDOWN_SECONDS = 0.3
+PICTURE_KIND = b"\x01"
+VIDEO_KIND = b"\x02"
 
 log = logging.getLogger("remote")
 
@@ -117,7 +124,7 @@ class ScreenPreview:
             for connection, viewer in ready_viewers.items():
                 if frame == viewer.last_frame and cursor == viewer.last_cursor:
                     continue
-                payload = struct.pack("<ff", *(cursor or (-1.0, -1.0)))
+                payload = PICTURE_KIND + struct.pack("<ff", *(cursor or (-1.0, -1.0)))
                 if frame != viewer.last_frame:
                     payload += frame
                 viewer.ready = False
@@ -191,3 +198,125 @@ def capture_screen(width):
         round((location.y - origin_y) / bounds.size.height, 4),
     )
     return bytes(data), cursor
+
+
+class ScreenStream:
+    def __init__(self, helper_path, fallback):
+        self.helper_path = helper_path
+        self.fallback = fallback
+        self.viewers = {}
+        self.process = None
+        self.reader_task = None
+        self.failed = False
+        self.last_keyframe_request = 0.0
+
+    def available(self):
+        return not self.failed and self.helper_path is not None and Path(self.helper_path).exists()
+
+    async def subscribe(self, connection, width):
+        self.viewers[connection] = StreamViewer(width)
+        if self.process is None or self.process.returncode is not None:
+            await self.start(clamp_width(width))
+        else:
+            self.request_keyframe(force=True)
+
+    def unsubscribe(self, connection):
+        if self.viewers.pop(connection, None) is not None and not self.viewers:
+            self.stop()
+
+    def request_keyframe(self, connection=None, force=False):
+        if connection is not None and connection in self.viewers:
+            self.viewers[connection].needs_keyframe = True
+        if self.process is None or self.process.stdin is None:
+            return
+        if not force and time.monotonic() - self.last_keyframe_request < STREAM_KEYFRAME_COOLDOWN_SECONDS:
+            return
+        self.last_keyframe_request = time.monotonic()
+        try:
+            self.process.stdin.write(b"k\n")
+        except (OSError, RuntimeError):
+            pass
+
+    async def start(self, width):
+        try:
+            self.process = await asyncio.create_subprocess_exec(
+                str(self.helper_path), str(min(width, STREAM_MAX_WIDTH_PIXELS)), str(STREAM_FRAME_RATE), str(STREAM_BIT_RATE),
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+        except OSError as error:
+            log.warning("Screen streaming unavailable: %s", error)
+            await self.give_up()
+            return
+        self.reader_task = asyncio.create_task(self.read_chunks(self.process))
+        asyncio.create_task(self.read_messages(self.process))
+
+    async def read_messages(self, process):
+        while True:
+            line = await process.stderr.readline()
+            if not line:
+                return
+            log.info("%s", line.decode("utf-8", "replace").strip())
+
+    async def read_chunks(self, process):
+        chunks_sent = 0
+        try:
+            while True:
+                header = await process.stdout.readexactly(4)
+                body = await process.stdout.readexactly(struct.unpack(">I", header)[0])
+                chunks_sent += 1
+                self.deliver(body[:1] == b"\x01", VIDEO_KIND + body)
+        except asyncio.IncompleteReadError:
+            pass
+        await process.wait()
+        if process is not self.process:
+            return
+        self.process = None
+        if self.viewers:
+            log.warning("Screen streaming stopped (code %s); using pictures instead", process.returncode)
+            if chunks_sent == 0:
+                await self.give_up()
+            else:
+                await self.start(max(viewer.width for viewer in self.viewers.values()))
+
+    def deliver(self, key_frame, payload):
+        for connection, viewer in list(self.viewers.items()):
+            if viewer.needs_keyframe and not key_frame:
+                continue
+            if viewer.sending is not None and not viewer.sending.done():
+                viewer.needs_keyframe = True
+                self.request_keyframe()
+                continue
+            viewer.needs_keyframe = False
+            viewer.sending = asyncio.create_task(self.send(connection, payload))
+
+    async def send(self, connection, payload):
+        try:
+            await connection.send_bytes(payload)
+        except Exception:
+            self.viewers.pop(connection, None)
+
+    async def give_up(self):
+        self.failed = True
+        for connection, viewer in list(self.viewers.items()):
+            self.viewers.pop(connection, None)
+            try:
+                await connection.send_json({"type": "previewMode", "mode": "pictures"})
+            except Exception:
+                continue
+            self.fallback.subscribe(connection, viewer.width)
+
+    def stop(self):
+        if self.process is not None and self.process.returncode is None:
+            try:
+                self.process.stdin.close()
+                self.process.terminate()
+            except (OSError, ProcessLookupError):
+                pass
+        self.process = None
+
+
+class StreamViewer:
+    def __init__(self, width):
+        self.width = clamp_width(width)
+        self.needs_keyframe = True
+        self.sending = None

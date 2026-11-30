@@ -73,13 +73,20 @@ fi
 
 APP_BUNDLE="$PROJECT_DIR/Mac Remote.app"
 APP_EXECUTABLE="$APP_BUNDLE/Contents/MacOS/Mac Remote"
-LAUNCHER_FINGERPRINT="$(cat launcher/launcher.c assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
+LAUNCHER_FINGERPRINT="$(cat launcher/launcher.c launcher/screen-stream.m assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
 if command -v clang >/dev/null && command -v codesign >/dev/null; then
   if [ ! -x "$APP_EXECUTABLE" ] || [ "$(cat "$APP_BUNDLE/Contents/Resources/fingerprint" 2>/dev/null)" != "$LAUNCHER_FINGERPRINT" ]; then
     say "Building the Mac Remote app..."
     rm -rf "$APP_BUNDLE"
     mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
     clang -O2 -o "$APP_EXECUTABLE" launcher/launcher.c
+    if clang -O2 -fobjc-arc -o "$APP_BUNDLE/Contents/MacOS/screen-stream" launcher/screen-stream.m \
+      -framework Foundation -framework ScreenCaptureKit -framework VideoToolbox \
+      -framework CoreMedia -framework CoreVideo -framework CoreGraphics 2>/dev/null; then
+      codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER.screen-stream" "$APP_BUNDLE/Contents/MacOS/screen-stream" >/dev/null 2>&1 || true
+    else
+      say "Could not build the video helper (needs macOS 12.3+). Live Screen Preview will use pictures instead."
+    fi
     cp assets/MacRemote.icns "$APP_BUNDLE/Contents/Resources/MacRemote.icns"
     printf '%s' "$LAUNCHER_FINGERPRINT" > "$APP_BUNDLE/Contents/Resources/fingerprint"
     cat > "$APP_BUNDLE/Contents/Info.plist" <<INFO

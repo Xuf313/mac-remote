@@ -208,7 +208,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .latency.slow { color: #ff9f0a; }
 .preview { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; opacity: 0; transition: opacity .3s; pointer-events: none; container-type: size; }
 .preview-frame { position: relative; aspect-ratio: var(--screen-ratio, 1.6); width: min(100cqw, calc(100cqh * var(--screen-ratio, 1.6))); }
-.preview-frame img { display: block; width: 100%; height: 100%; }
+.preview-frame img, .preview-frame canvas { display: block; width: 100%; height: 100%; }
+.preview-frame canvas, .preview-frame.video img, .preview-frame.video .preview-cursor { display: none !important; }
+.preview-frame.video canvas { display: block !important; }
 .preview-cursor { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 4px rgba(0, 0, 0, .4); display: none; }
 .surface.has-preview .preview.loaded { opacity: 1; }
 .surface.preview-showing .touch-title, .surface.preview-showing .touch-hint { opacity: 0; }
@@ -313,7 +315,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 <div class="banner" id="slow-banner" hidden><div><b id="slow-banner-title">Slow connection</b><span>Trackpad works better at this delay.</span></div><button id="slow-banner-switch">Switch</button></div>
 
 <div class="surface" id="surface">
-  <div class="preview" id="preview"><div class="preview-frame" id="preview-frame"><img id="preview-image" alt=""><span class="preview-cursor" id="preview-cursor"></span></div></div>
+  <div class="preview" id="preview"><div class="preview-frame" id="preview-frame"><img id="preview-image" alt=""><canvas id="preview-canvas"></canvas><span class="preview-cursor" id="preview-cursor"></span></div></div>
   <span class="preview-badge">Live screen</span>
   <button class="edge up" data-key="up" data-repeat aria-label="Up"><svg class="glyph"><use href="#g-chevron"/></svg></button>
   <button class="edge right" data-key="right" data-repeat aria-label="Right"><svg class="glyph"><use href="#g-chevron"/></svg></button>
@@ -405,7 +407,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
     <div class="row"><span class="text">Keep Mac Awake</span><button class="switch" id="keep-awake-switch" role="switch" aria-checked="true" aria-label="Keep Mac awake"></button></div>
     <div class="row"><span class="text">Live Screen Preview</span><button class="switch" id="preview-switch" role="switch" aria-checked="false" aria-label="Live screen preview"></button></div>
   </div>
-  <p class="footer">Keep Mac Awake stops the Mac sleeping while the remote is connected and for 30 minutes after. Live Screen Preview shows the Mac's screen in the touch area, with the pointer as a blue dot. It uses more data (less on slow connections) and needs Screen Recording permission for Mac Remote on the Mac.</p>
+  <p class="footer">Keep Mac Awake stops the Mac sleeping while the remote is connected and for 30 minutes after. Live Screen Preview streams the Mac's screen into the touch area as 60 fps video (pictures on slow connections). It uses a lot of data and needs Screen Recording permission for Mac Remote on the Mac.</p>
   <div id="now-playing-group">
     <p class="group-title">Lock Screen &amp; Dynamic Island</p>
     <div class="group">
@@ -571,7 +573,7 @@ function connect() {
     lastPongTime = Date.now();
     hideOffline();
     socket.send(JSON.stringify({ type: "keepAwake", enabled: keepAwakeEnabled }));
-    socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled, width: previewWidth() }));
+    sendPreviewSubscription();
     startPinging();
     if (nowPlayingEnabled) socket.send(JSON.stringify({ type: "nowPlaying", enabled: true }));
     queuedMessages.splice(0).forEach(message => socket.send(JSON.stringify(message)));
@@ -579,7 +581,9 @@ function connect() {
   socket.onmessage = event => {
     if (event.data instanceof ArrayBuffer) {
       lastHeardTime = Date.now();
-      showPreviewFrame(event.data);
+      const kind = new Uint8Array(event.data, 0, 1)[0];
+      if (kind === 1) showPreviewFrame(event.data.slice(1));
+      if (kind === 2) showVideoChunk(event.data);
       return;
     }
     try {
@@ -590,6 +594,7 @@ function connect() {
         if (message.height > 0) previewLayer.style.setProperty("--screen-ratio", String(message.width / message.height));
       }
       if (message.type === "pong") recordRoundTrip(message.sent);
+      if (message.type === "previewMode") setPreviewMode(message.mode);
       if (message.type === "apps") renderAppList(message.names);
       if (message.type === "frontApp") renderQuitChoices(message.app);
       if (message.type === "findResults") renderFindResults(message.id, message.results);
@@ -912,6 +917,11 @@ const PREVIEW_SLOW_ROUND_TRIP_MS = 80;
 const PREVIEW_FAST_WIDTH = 1600;
 const PREVIEW_SLOW_WIDTH = 720;
 const PREVIEW_SLOW_DELAY_MS = 600;
+const videoPreviewSupported = "VideoDecoder" in window && "EncodedVideoChunk" in window;
+let requestedVideoPreview = false;
+let videoDecoder = null;
+let videoTimestamp = 0;
+let lastKeyFrameRequest = 0;
 const offlineScreen = document.getElementById("offline");
 
 function showNotice(message) {
@@ -962,6 +972,7 @@ function recordRoundTrip(sent) {
   roundTripMilliseconds = Math.round(sorted[Math.floor(sorted.length / 2)]);
   renderLatency();
   updateSlowConnection();
+  updatePreviewTransport();
 }
 
 function connectionIsSlow() {
@@ -1047,7 +1058,101 @@ function applyPreviewSetting() {
     if (currentImage.src.startsWith("blob:")) URL.revokeObjectURL(currentImage.src);
     currentImage.removeAttribute("src");
   }
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled, width: previewWidth() }));
+  if (!previewEnabled) resetVideoDecoder(false);
+  sendPreviewSubscription();
+}
+
+function wantVideoPreview() {
+  return videoPreviewSupported && !(roundTripMilliseconds !== null && roundTripSamples.length >= 3 && roundTripMilliseconds > PREVIEW_SLOW_ROUND_TRIP_MS);
+}
+
+function sendPreviewSubscription() {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  requestedVideoPreview = wantVideoPreview();
+  resetVideoDecoder(false);
+  socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled, width: previewWidth(), video: requestedVideoPreview }));
+}
+
+function updatePreviewTransport() {
+  if (previewEnabled && wantVideoPreview() !== requestedVideoPreview) sendPreviewSubscription();
+}
+
+function setPreviewMode(mode) {
+  document.getElementById("preview-frame").classList.toggle("video", mode === "video");
+}
+
+function requestKeyFrame() {
+  if (Date.now() - lastKeyFrameRequest < 300) return;
+  lastKeyFrameRequest = Date.now();
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "previewKeyframe" }));
+}
+
+function codecFromKeyFrame(bytes) {
+  for (let index = 0; index + 7 < bytes.length; index++) {
+    if (bytes[index] === 0 && bytes[index + 1] === 0 && bytes[index + 2] === 1 && (bytes[index + 3] & 0x1f) === 7) {
+      const hex = value => value.toString(16).padStart(2, "0");
+      return `avc1.${hex(bytes[index + 4])}${hex(bytes[index + 5])}${hex(bytes[index + 6])}`;
+    }
+  }
+  return null;
+}
+
+function resetVideoDecoder(askForKeyFrame) {
+  if (videoDecoder) {
+    try { videoDecoder.close(); } catch {}
+  }
+  videoDecoder = null;
+  if (askForKeyFrame) requestKeyFrame();
+}
+
+function startVideoDecoder(codec) {
+  const canvas = document.getElementById("preview-canvas");
+  const context = canvas.getContext("2d");
+  videoDecoder = new VideoDecoder({
+    output: frame => {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+        canvas.width = frame.displayWidth;
+        canvas.height = frame.displayHeight;
+        previewLayer.style.setProperty("--screen-ratio", String(frame.displayWidth / frame.displayHeight));
+      }
+      context.drawImage(frame, 0, 0);
+      frame.close();
+      if (!previewEnabled) return;
+      previewLayer.classList.add("loaded");
+      surface.classList.add("preview-showing");
+    },
+    error: () => resetVideoDecoder(true),
+  });
+  videoDecoder.configure({ codec, optimizeForLatency: true });
+}
+
+function showVideoChunk(buffer) {
+  if (!previewEnabled || buffer.byteLength < 3) return;
+  const keyFrame = new Uint8Array(buffer, 1, 1)[0] === 1;
+  const bytes = new Uint8Array(buffer, 2);
+  if (!videoDecoder) {
+    const codec = keyFrame ? codecFromKeyFrame(bytes) : null;
+    if (!codec) {
+      requestKeyFrame();
+      return;
+    }
+    try {
+      startVideoDecoder(codec);
+    } catch {
+      resetVideoDecoder(true);
+      return;
+    }
+  }
+  if (!keyFrame && videoDecoder.decodeQueueSize > 2) {
+    resetVideoDecoder(true);
+    return;
+  }
+  try {
+    videoTimestamp += 16667;
+    videoDecoder.decode(new EncodedVideoChunk({ type: keyFrame ? "key" : "delta", timestamp: videoTimestamp, data: bytes }));
+  } catch {
+    resetVideoDecoder(true);
+  }
 }
 
 function isTailscaleAddress(hostname) {

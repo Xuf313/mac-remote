@@ -18,6 +18,8 @@ DOCK_NOTIFICATIONS = {"mission_control": "com.apple.expose.awake", "show_desktop
 APP_ICON_PIXELS = 128
 FIND_RESULT_LIMIT = 30
 FIND_TIMEOUT_SECONDS = 4
+QUIT_CHECKS = 6
+QUIT_CHECK_SECONDS = 0.25
 LSAPPINFO_FIELD = re.compile(r'"(?:LSDisplayName|pid)"\s*=\s*"?([^"\n]+)"?')
 
 log = logging.getLogger("remote")
@@ -156,11 +158,21 @@ class MacDeck:
         return {"name": name_match.group(1), "pid": int(process_match.group(1))}
 
     async def quit_app(self, process):
-        from AppKit import NSRunningApplication
+        from AppKit import NSApplicationActivateIgnoringOtherApps, NSRunningApplication
 
         application = NSRunningApplication.runningApplicationWithProcessIdentifier_(process)
-        if application is not None:
-            application.terminate()
+        if application is None:
+            log.info("Quit: no app with process %s", process)
+            return
+        accepted = application.terminate()
+        log.info("Quit %s: %s", application.localizedName(), "asked" if accepted else "refused, pressing Command-Q")
+        for _ in range(QUIT_CHECKS):
+            await asyncio.sleep(QUIT_CHECK_SECONDS)
+            if application.isTerminated():
+                return
+        application.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+        await asyncio.sleep(QUIT_CHECK_SECONDS)
+        self.press_shortcut("quit_app")
 
     async def close_window(self, process):
         try:

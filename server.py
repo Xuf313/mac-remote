@@ -12,7 +12,7 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
-from away import KeepAwake, ScreenPreview
+from away import KeepAwake, ScreenPreview, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
 from security import (
@@ -35,6 +35,7 @@ CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
+SCREEN_STREAM_HELPER = BASE_DIR / "Mac Remote.app" / "Contents" / "MacOS" / "screen-stream"
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
@@ -120,11 +121,12 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
-def build_app(controller, token, deck, preview_capture=None):
+def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
     preview = ScreenPreview(preview_capture)
+    stream = ScreenStream(stream_helper, preview)
     background_tasks = set()
     failed_attempts = FailedAttempts()
 
@@ -174,12 +176,20 @@ def build_app(controller, token, deck, preview_capture=None):
         elif kind == "keepAwake":
             await keep_awake.set_requested(connection, bool(message.get("enabled")))
         elif kind == "preview":
-            if message.get("enabled"):
-                preview.subscribe(connection, message.get("width"))
+            preview.unsubscribe(connection)
+            stream.unsubscribe(connection)
+            if not message.get("enabled"):
+                return
+            if message.get("video") and stream.available():
+                await connection.send_json({"type": "previewMode", "mode": "video"})
+                await stream.subscribe(connection, message.get("width"))
             else:
-                preview.unsubscribe(connection)
+                await connection.send_json({"type": "previewMode", "mode": "pictures"})
+                preview.subscribe(connection, message.get("width"))
         elif kind == "previewReady":
             preview.request(connection, message.get("width"))
+        elif kind == "previewKeyframe":
+            stream.request_keyframe(connection)
 
     async def handle_deck(connection, message):
         try:
@@ -245,7 +255,7 @@ def build_app(controller, token, deck, preview_capture=None):
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
-                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady"):
+                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe"):
                     await handle_away_message(connection, message)
                 else:
                     handlers[message["type"]](message)
@@ -253,6 +263,7 @@ def build_app(controller, token, deck, preview_capture=None):
                 log.exception("Could not handle %s", frame.data)
         watcher.unsubscribe(connection)
         preview.unsubscribe(connection)
+        stream.unsubscribe(connection)
         await keep_awake.release(connection)
         log.info("Remote disconnected")
         return connection
@@ -347,7 +358,7 @@ def main():
 
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None)
+    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None, None if arguments.dry_run else SCREEN_STREAM_HELPER)
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,
