@@ -13,12 +13,15 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
+from now_playing import NowPlayingWatcher, image_content_type
+
 BASE_DIR = Path(__file__).resolve().parent
 STATE_DIR = BASE_DIR / "state"
 CERT_FILE = STATE_DIR / "cert.pem"
 KEY_FILE = STATE_DIR / "key.pem"
 CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
+ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
 
 log = logging.getLogger("remote")
@@ -144,8 +147,40 @@ def build_dispatch(controller):
     }
 
 
+async def broadcast_now_playing(connections, info):
+    for connection in list(connections):
+        try:
+            await connection.send_json({"type": "nowPlaying", "info": info})
+        except Exception:
+            connections.discard(connection)
+
+
 def build_app(controller, token):
     handlers = build_dispatch(controller)
+    watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
+    background_tasks = set()
+
+    def authorized(request):
+        return secrets.compare_digest(request.query.get("token", ""), token)
+
+    async def artwork(request):
+        if not authorized(request) or not ARTWORK_FILE.exists():
+            raise web.HTTPNotFound()
+        data = ARTWORK_FILE.read_bytes()
+        return web.Response(body=data, content_type=image_content_type(data), headers={"Cache-Control": "max-age=86400"})
+
+    async def handle_now_playing_message(connection, message):
+        kind = message["type"]
+        if kind == "nowPlaying":
+            if message.get("enabled"):
+                watcher.subscribe(connection)
+                await connection.send_json({"type": "nowPlaying", "info": watcher.current})
+            else:
+                watcher.unsubscribe(connection)
+        elif kind == "seek":
+            await watcher.seek_by(float(message["seconds"]), controller.press_key)
+        elif kind == "seekTo":
+            await watcher.seek_to(max(0.0, float(message["position"])))
 
     async def index(request):
         return web.FileResponse(INDEX_FILE, headers={"Cache-Control": "no-store"})
@@ -158,7 +193,7 @@ def build_app(controller, token):
         )
 
     async def websocket(request):
-        if not secrets.compare_digest(request.query.get("token", ""), token):
+        if not authorized(request):
             raise web.HTTPForbidden()
         connection = web.WebSocketResponse(heartbeat=10)
         await connection.prepare(request)
@@ -170,9 +205,16 @@ def build_app(controller, token):
                 continue
             try:
                 message = json.loads(frame.data)
-                handlers[message["type"]](message)
+                if message["type"] in ("seek", "seekTo"):
+                    background_tasks.add(asyncio.create_task(handle_now_playing_message(connection, message)))
+                    background_tasks.difference_update({task for task in background_tasks if task.done()})
+                elif message["type"] == "nowPlaying":
+                    await handle_now_playing_message(connection, message)
+                else:
+                    handlers[message["type"]](message)
             except Exception:
                 log.exception("Could not handle %s", frame.data)
+        watcher.unsubscribe(connection)
         log.info("Remote disconnected")
         return connection
 
@@ -180,6 +222,7 @@ def build_app(controller, token):
     app.router.add_get("/", index)
     app.router.add_get("/remote.crt", certificate)
     app.router.add_get("/ws", websocket)
+    app.router.add_get("/artwork/{name}", artwork)
     return app
 
 

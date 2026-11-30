@@ -259,7 +259,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
     <div class="group">
       <div class="row"><span class="text">Media Controls</span><button class="switch" id="now-playing-switch" role="switch" aria-checked="false" aria-label="Media controls in Dynamic Island and Lock Screen"></button></div>
     </div>
-    <p class="footer">Play/pause, next and previous for the Mac appear in the Dynamic Island and on the Lock Screen. Uses a silent audio track, so it stops music playing on the iPhone.</p>
+    <p class="footer">Shows what's playing on the Mac (Spotify, Music or YouTube) with its artwork and progress in the Dynamic Island and on the Lock Screen. Play/pause, skip back/forward and the progress bar control the Mac. Uses a silent audio track, so it stops music playing on the iPhone.</p>
   </div>
 </section>
 
@@ -338,6 +338,7 @@ const queuedMessages = [];
 let nowPlayingEnabled = readStored("nowPlaying", 0) === 1;
 let nowPlayingAudio = null;
 let nowPlayingArtworkUrl = null;
+let macNowPlaying = null;
 let screenWidth = 1512;
 let speedPercent = readStored("speedPercent", 50);
 let naturalScrolling = readStored("naturalScrolling", 1) === 1;
@@ -384,12 +385,18 @@ function connect() {
   socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
   socket.onopen = () => {
     setStatus(true);
+    if (nowPlayingEnabled) socket.send(JSON.stringify({ type: "nowPlaying", enabled: true }));
     queuedMessages.splice(0).forEach(message => socket.send(JSON.stringify(message)));
   };
   socket.onmessage = event => {
     try {
       const message = JSON.parse(event.data);
       if (message.type === "screen" && message.width > 0) screenWidth = message.width;
+      if (message.type === "nowPlaying") {
+        macNowPlaying = message.info;
+        updateNowPlayingMetadata();
+        applyMacPlayback();
+      }
     } catch {}
   };
   socket.onclose = () => {
@@ -407,7 +414,7 @@ function setStatus(connected) {
 function send(message) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
-  } else if (message.type === "media" || message.type === "key") {
+  } else if (["media", "key", "seek", "seekTo"].includes(message.type)) {
     queuedMessages.push(message);
     connect();
   }
@@ -831,14 +838,60 @@ function artworkUrl() {
   return nowPlayingArtworkUrl;
 }
 
+function absoluteArtworkUrl(artwork) {
+  if (!artwork) return artworkUrl();
+  if (artwork.startsWith("/")) return new URL(`${artwork}?token=${encodeURIComponent(token)}`, location.href).href;
+  return artwork;
+}
+
 function updateNowPlayingMetadata() {
-  if (!nowPlayingAudio || !("mediaSession" in navigator)) return;
+  if (!nowPlayingAudio || !nowPlayingEnabled || !("mediaSession" in navigator)) return;
   const connected = socket && socket.readyState === WebSocket.OPEN;
+  if (macNowPlaying) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: macNowPlaying.title,
+      artist: macNowPlaying.subtitle,
+      album: "Mac Remote",
+      artwork: [{ src: absoluteArtworkUrl(macNowPlaying.artwork) }],
+    });
+    return;
+  }
   navigator.mediaSession.metadata = new MediaMetadata({
     title: "Mac Remote",
     artist: connected ? "Controlling your Mac" : "Reconnecting to your Mac…",
     artwork: [{ src: artworkUrl(), sizes: "512x512", type: "image/png" }],
   });
+}
+
+function applyMacPlayback() {
+  if (!nowPlayingAudio || !nowPlayingEnabled || !("mediaSession" in navigator)) return;
+  const info = macNowPlaying;
+  if (info && info.playing !== (navigator.mediaSession.playbackState === "playing")) setNowPlayingState(info.playing);
+  if (typeof navigator.mediaSession.setPositionState !== "function") return;
+  try {
+    if (info && info.duration > 0 && info.position !== null) {
+      navigator.mediaSession.setPositionState({
+        duration: info.duration,
+        position: Math.min(Math.max(info.position, 0), info.duration),
+        playbackRate: 1,
+      });
+    } else {
+      navigator.mediaSession.setPositionState({ duration: Infinity, position: 0, playbackRate: 1 });
+    }
+  } catch {
+    try { navigator.mediaSession.setPositionState(); } catch {}
+  }
+}
+
+function moveMacPosition(position) {
+  if (!macNowPlaying || macNowPlaying.position === null || !macNowPlaying.duration) return;
+  macNowPlaying = { ...macNowPlaying, position: Math.min(Math.max(position, 0), macNowPlaying.duration) };
+  applyMacPlayback();
+}
+
+function seekBy(seconds) {
+  send({ type: "seek", seconds });
+  if (macNowPlaying && macNowPlaying.position !== null) moveMacPosition(macNowPlaying.position + seconds);
 }
 
 function setNowPlayingState(playing) {
@@ -869,15 +922,29 @@ async function startNowPlaying() {
     send({ type: "media", name: "play_pause" });
     setNowPlayingState(false);
   });
-  navigator.mediaSession.setActionHandler("nexttrack", () => send({ type: "media", name: "next" }));
-  navigator.mediaSession.setActionHandler("previoustrack", () => send({ type: "media", name: "previous" }));
+  navigator.mediaSession.setActionHandler("nexttrack", null);
+  navigator.mediaSession.setActionHandler("previoustrack", null);
+  navigator.mediaSession.setActionHandler("seekbackward", details => seekBy(-((details && details.seekOffset) || 10)));
+  navigator.mediaSession.setActionHandler("seekforward", details => seekBy((details && details.seekOffset) || 10));
+  try {
+    navigator.mediaSession.setActionHandler("seekto", details => {
+      send({ type: "seekTo", position: details.seekTime });
+      moveMacPosition(details.seekTime);
+    });
+  } catch {}
+  send({ type: "nowPlaying", enabled: true });
+  applyMacPlayback();
   return true;
 }
 
 function stopNowPlaying() {
   if (!nowPlayingAudio) return;
   nowPlayingAudio.pause();
-  ["play", "pause", "nexttrack", "previoustrack"].forEach(action => navigator.mediaSession.setActionHandler(action, null));
+  send({ type: "nowPlaying", enabled: false });
+  macNowPlaying = null;
+  ["play", "pause", "seekbackward", "seekforward", "seekto"].forEach(action => {
+    try { navigator.mediaSession.setActionHandler(action, null); } catch {}
+  });
   navigator.mediaSession.metadata = null;
   navigator.mediaSession.playbackState = "none";
 }

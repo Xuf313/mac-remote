@@ -40,10 +40,15 @@ If aim and cursor drift apart, point at the middle of the screen and press **Cen
 | Scroll | Swipe | Two-finger drag |
 | Drag | Hold the move key while aiming | Hold the move key while dragging a finger |
 
-**Dynamic Island / Lock Screen:** Settings (•••) → Media Controls. The remote then shows up as "Mac Remote" in
-Now Playing, and its play/pause, next and previous buttons control the Mac even with the iPhone locked.
-It plays a silent audio track to do this, so it stops music playing on the iPhone. (A true Live Activity
-needs a native app built in Xcode.)
+**Dynamic Island / Lock Screen:** Settings (•••) → Media Controls. The iPhone's Now Playing then shows what is
+playing on the Mac (Spotify, Apple Music, or YouTube in Safari/Chrome/Arc/Brave/Edge) with its artwork and progress.
+Play/pause, skip back/forward and dragging the progress bar control the Mac, even with the iPhone locked.
+It plays a silent audio track to do this, so it stops music playing on the iPhone.
+
+- The first time, macOS asks whether Python may control Spotify/Music/Safari: click **OK**.
+- YouTube progress and exact seeking need one browser setting (otherwise skip uses the arrow keys):
+  Safari: Settings → Advanced → "Show features for web developers", then Develop → **Allow JavaScript from Apple Events**.
+  Chrome/Brave/Edge: View → Developer → **Allow JavaScript from Apple Events**.
 
 Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
