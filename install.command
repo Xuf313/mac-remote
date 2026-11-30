@@ -14,6 +14,23 @@ fi
 .venv/bin/python3 -m pip install --quiet --upgrade pip
 .venv/bin/python3 -m pip install --quiet -r requirements.txt
 
+ADAPTER_COMMIT="9e9dcbe4f05e322a35e818c256b3e960c3a74f28"
+ADAPTER_DIR="vendor/mediaremote-adapter"
+if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$ADAPTER_DIR" rev-parse HEAD 2>/dev/null)" != "$ADAPTER_COMMIT" ]; then
+  echo "Building the Now Playing helper (one time, about a minute)…"
+  rm -rf "$ADAPTER_DIR"
+  mkdir -p vendor
+  if git clone --quiet https://github.com/ungive/mediaremote-adapter.git "$ADAPTER_DIR" \
+    && git -C "$ADAPTER_DIR" checkout --quiet "$ADAPTER_COMMIT" \
+    && .venv/bin/python3 -m pip install --quiet cmake \
+    && .venv/bin/cmake -S "$ADAPTER_DIR" -B "$ADAPTER_DIR/build" -DCMAKE_BUILD_TYPE=Release >/dev/null \
+    && .venv/bin/cmake --build "$ADAPTER_DIR/build" --config Release >/dev/null; then
+    echo "Now Playing helper ready."
+  else
+    echo "Could not build the Now Playing helper. Media info will use browser scripting instead."
+  fi
+fi
+
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 cat > "$AGENT_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
