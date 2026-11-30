@@ -2,3 +2,5 @@ state/
 .venv/
 __pycache__/
 vendor/
+bin/
+Mac Remote.app/

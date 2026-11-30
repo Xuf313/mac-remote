@@ -35,7 +35,7 @@ CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
-SCREEN_STREAM_HELPER = BASE_DIR / "Mac Remote.app" / "Contents" / "MacOS" / "screen-stream"
+SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
