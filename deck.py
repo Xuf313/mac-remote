@@ -147,15 +147,15 @@ class MacDeck:
 
     async def front_app(self):
         session = await run_output("lsappinfo", "front")
-        if not session:
-            return None
-        name_output = await run_output("lsappinfo", "info", "-only", "name", session)
-        process_output = await run_output("lsappinfo", "info", "-only", "pid", session)
-        name_match = LSAPPINFO_FIELD.search(name_output)
-        process_match = LSAPPINFO_FIELD.search(process_output)
-        if not name_match or not process_match:
-            return None
-        return {"name": name_match.group(1), "pid": int(process_match.group(1))}
+        if session:
+            name_output = await run_output("lsappinfo", "info", "-only", "name", session)
+            process_output = await run_output("lsappinfo", "info", "-only", "pid", session)
+            name_match = LSAPPINFO_FIELD.search(name_output)
+            process_match = LSAPPINFO_FIELD.search(process_output)
+            if name_match and process_match:
+                return {"name": name_match.group(1), "pid": int(process_match.group(1))}
+        log.info("lsappinfo gave no front app (%r); using the frontmost window instead", session)
+        return front_window_app()
 
     async def quit_app(self, process):
         from AppKit import NSApplicationActivateIgnoringOtherApps, NSRunningApplication
@@ -252,3 +252,23 @@ class DryRunDeck:
             log.info("deck %s%s%s", name, arguments, options or "")
 
         return record
+
+
+def front_window_app():
+    try:
+        import Quartz
+        from AppKit import NSRunningApplication
+    except ImportError:
+        return None
+    windows = Quartz.CGWindowListCopyWindowInfo(
+        Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID
+    ) or []
+    for window in windows:
+        if window.get("kCGWindowLayer") != 0:
+            continue
+        process = int(window.get("kCGWindowOwnerPID", 0))
+        application = NSRunningApplication.runningApplicationWithProcessIdentifier_(process)
+        if application is None or application.activationPolicy() != 0:
+            continue
+        return {"name": str(application.localizedName() or window.get("kCGWindowOwnerName", "")), "pid": process}
+    return None

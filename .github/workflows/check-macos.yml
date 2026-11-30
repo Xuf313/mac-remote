@@ -2,7 +2,7 @@ name: Check macOS build
 
 on:
   push:
-    paths: ["launcher/**", "install.sh", ".github/workflows/check-macos.yml"]
+    paths: ["launcher/**", "install.sh", "deck.py", ".github/workflows/check-macos.yml"]
   workflow_dispatch:
 
 jobs:
@@ -23,3 +23,11 @@ jobs:
           ./screen-stream 640 30 2000000 < /dev/null > stream.bin 2> stream.log
           echo "exit code $?"
           cat stream.log
+      - name: Front app lookup
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1
+          open -a TextEdit || true
+          sleep 3
+          echo "lsappinfo front: $(lsappinfo front)"
+          .venv/bin/python3 -c "import deck; print('front window app:', deck.front_window_app())"
