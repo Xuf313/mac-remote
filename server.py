@@ -41,6 +41,18 @@ def detect_lan_ip():
             return "127.0.0.1"
 
 
+def listen_addresses():
+    addresses = ["0.0.0.0"]
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            probe.bind(("::", 0))
+        addresses.append("::")
+    except OSError:
+        pass
+    return addresses
+
+
 def bonjour_name():
     try:
         local_host_name = subprocess.run(
@@ -233,7 +245,7 @@ def main():
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,
-        host="0.0.0.0",
+        host=listen_addresses(),
         port=arguments.port,
         ssl_context=ssl_context,
         access_log=None,
