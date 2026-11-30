@@ -45,8 +45,11 @@ jobs:
               print("front:", front)
               await mac_deck.quit_app(front["pid"])
               await asyncio.sleep(3)
-          asyncio.run(main())
-          running = subprocess.run(["pgrep", "-x", "Calculator"], capture_output=True).returncode == 0
-          print("shortcuts pressed:", pressed, "| Calculator still running:", running)
-          assert not pressed and running
+              return front["name"]
+          quit_name = asyncio.run(main())
+          other_name = "TextEdit" if quit_name == "Calculator" else "Calculator"
+          quit_running = subprocess.run(["pgrep", "-x", quit_name], capture_output=True).returncode == 0
+          other_running = subprocess.run(["pgrep", "-x", other_name], capture_output=True).returncode == 0
+          print("shortcuts pressed:", pressed, "|", quit_name, "running:", quit_running, "|", other_name, "running:", other_running)
+          assert not pressed and not quit_running and other_running
           PY
