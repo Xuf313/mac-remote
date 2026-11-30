@@ -28,6 +28,7 @@ SHORTCUTS = {
     "previous_tab": (48, ("control", "shift")),
     "next_tab": (48, ("control",)),
     "next_window": (50, ("command",)),
+    "fullscreen": (3, ("control", "command")),
 }
 
 MODIFIER_FLAGS = {
