@@ -11,6 +11,8 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Mac Remote</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>
 :root {
   --background: #ffffff;
@@ -189,7 +191,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 
 #start { position: fixed; inset: 0; z-index: 30; background: var(--background); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 64px) 36px calc(env(safe-area-inset-bottom) + 24px); }
 .welcome { flex: 1; }
-.app-icon { width: 80px; height: 80px; border-radius: 18px; margin: 0 auto 22px; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #3d9bff, #0066e0); box-shadow: 0 8px 20px rgba(0, 102, 224, .25); }
+.app-icon { width: 80px; height: 80px; border-radius: 18px; margin: 0 auto 22px; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #3a3a3e, #060608); box-shadow: 0 8px 20px rgba(0, 0, 0, .3), inset 0 0 0 .5px rgba(255, 255, 255, .12); }
 .app-icon svg.glyph { width: 44px; height: 44px; stroke-width: 1.6; }
 #start h1 { margin: 0 0 36px; text-align: center; font: 700 34px/1.12 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: .37px; }
 .features { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; }

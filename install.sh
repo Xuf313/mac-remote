@@ -10,6 +10,7 @@ LOG_FILE="$HOME/Library/Logs/mac-remote.log"
 USER_DOMAIN="gui/$(id -u)"
 ADAPTER_COMMIT="9e9dcbe4f05e322a35e818c256b3e960c3a74f28"
 CMAKE_VERSION="4.4.5"
+BUNDLE_IDENTIFIER="io.github.xuf313.mac-remote"
 
 say() { printf '%s\n' "$*"; }
 
@@ -70,6 +71,47 @@ if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$A
   fi
 fi
 
+APP_BUNDLE="$PROJECT_DIR/Mac Remote.app"
+APP_EXECUTABLE="$APP_BUNDLE/Contents/MacOS/Mac Remote"
+LAUNCHER_FINGERPRINT="$(cat launcher/launcher.c assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
+if command -v clang >/dev/null && command -v codesign >/dev/null; then
+  if [ ! -x "$APP_EXECUTABLE" ] || [ "$(cat "$APP_BUNDLE/Contents/Resources/fingerprint" 2>/dev/null)" != "$LAUNCHER_FINGERPRINT" ]; then
+    say "Building the Mac Remote app…"
+    rm -rf "$APP_BUNDLE"
+    mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+    clang -O2 -o "$APP_EXECUTABLE" launcher/launcher.c
+    cp assets/MacRemote.icns "$APP_BUNDLE/Contents/Resources/MacRemote.icns"
+    printf '%s' "$LAUNCHER_FINGERPRINT" > "$APP_BUNDLE/Contents/Resources/fingerprint"
+    cat > "$APP_BUNDLE/Contents/Info.plist" <<INFO
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>Mac Remote</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_IDENTIFIER</string>
+  <key>CFBundleName</key><string>Mac Remote</string>
+  <key>CFBundleDisplayName</key><string>Mac Remote</string>
+  <key>CFBundleIconFile</key><string>MacRemote</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Mac Remote reads what's playing so your iPhone can show and control it.</string>
+</dict>
+</plist>
+INFO
+    codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER" "$APP_BUNDLE" >/dev/null 2>&1 || true
+  fi
+fi
+if [ -x "$APP_EXECUTABLE" ]; then
+  PROGRAM_ARGUMENTS="<string>$APP_EXECUTABLE</string>"
+  PERMISSION_NAME="Mac Remote"
+else
+  say "Apple's command line tools aren't installed, so permissions will go to Python instead of Mac Remote."
+  say "For a safer setup, run: xcode-select --install   and then this installer again."
+  PROGRAM_ARGUMENTS="<string>$PROJECT_DIR/.venv/bin/python3</string><string>$PROJECT_DIR/server.py</string>"
+  PERMISSION_NAME="Python"
+fi
+
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 touch "$LOG_FILE"
 chmod 600 "$LOG_FILE"
@@ -80,10 +122,7 @@ cat > "$AGENT_PLIST" <<PLIST
 <dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key>
-  <array>
-    <string>$PROJECT_DIR/.venv/bin/python3</string>
-    <string>$PROJECT_DIR/server.py</string>
-  </array>
+  <array>$PROGRAM_ARGUMENTS</array>
   <key>WorkingDirectory</key><string>$PROJECT_DIR</string>
   <key>EnvironmentVariables</key>
   <dict>
@@ -132,8 +171,9 @@ Done. Mac Remote now starts by itself every time you log in.
 
 One last step (first time only):
   System Settings > Privacy & Security > Accessibility just opened.
-  Turn on the switch next to "Python" (or "python3").
+  Turn on the switch next to "$PERMISSION_NAME".
   The remote starts working a few seconds later. No restart needed.
+  If you used an older version, turn Python OFF in that list: Mac Remote no longer needs it.
 
 On the iPhone: open the link above in Safari, then Share > Add to Home Screen.
 Anyone with that link can control this Mac. Keep it private; to change it, run:

@@ -35,6 +35,7 @@ CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
+PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
 
@@ -226,6 +227,9 @@ def build_app(controller, token, deck):
     async def index(request):
         return web.FileResponse(INDEX_FILE, headers={"Cache-Control": "no-store"})
 
+    async def public_image(request):
+        return web.FileResponse(PUBLIC_IMAGES[request.match_info["name"]], headers={"Cache-Control": "max-age=86400"})
+
     async def certificate(request):
         return web.Response(
             body=AUTHORITY_FILE.read_bytes(),
@@ -269,6 +273,8 @@ def build_app(controller, token, deck):
     app = web.Application()
     app.on_response_prepare.append(add_security_headers)
     app.router.add_get("/", index)
+    for image_name in PUBLIC_IMAGES:
+        app.router.add_get(f"/{{name:{image_name.replace('.', '[.]')}}}", public_image)
     app.router.add_get("/remote.crt", certificate)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
@@ -348,7 +354,7 @@ def main():
         if not accessibility_granted(prompt=False):
             log.warning(
                 "Accessibility access is missing. In System Settings > Privacy & Security > Accessibility, "
-                "turn on Terminal (when run by hand) or python3 (when run as a login service)."
+                "turn on Mac Remote (or Terminal when you run server.py by hand)."
             )
         controller = MacInput()
         deck = MacDeck(controller.press_shortcut)

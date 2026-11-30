@@ -1,6 +1,8 @@
 # Mac Remote
 
-iPhone → Mac remote: point the phone like a presentation pointer, or use it as a trackpad.
+Turn your iPhone into a remote for your Mac: point it like a presentation pointer or use it as a trackpad, control
+media from the Lock Screen and Dynamic Island, and run one-tap actions. Everyone installs it on their own Mac and
+uses their own iPhone; nothing goes through anyone else's computer or any server.
 
 ## Install
 
@@ -16,9 +18,10 @@ your settings and access code are kept. Needs macOS with Python 3.10+ (`xcode-se
 
 Then:
 
-1. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Python** (or python3).
+1. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Mac Remote** (it has a black remote icon).
 2. On the iPhone (same Wi-Fi), scan the QR code in Terminal, or open the printed `https://…:8443/?token=…` link in Safari.
-3. Safari warns about the certificate: **Show Details → visit this website → Visit Website**.
+3. Safari warns about the certificate: **Show Details → visit this website → Visit Website**. Do this first
+   connection on your own home Wi-Fi. If the warning appears again later without you reinstalling, don't continue.
 4. Tap **Continue → Allow** motion access, then **Share → Add to Home Screen**.
 
 From then on just tap the Home Screen icon.

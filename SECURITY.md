@@ -15,10 +15,21 @@ Mac Remote lets an iPhone control a Mac's mouse, keyboard and apps. Treat it lik
   CSP, frame-blocking, no-referrer and nosniff headers.
 - **Narrow actions.** Commands run without a shell. Open App only opens installed apps, Open Website only
   http(s) addresses, Find and reveal stay inside your home folder. Typed text, searches and addresses are length-limited.
+- **Permissions go to Mac Remote, not Python.** The installer builds a tiny "Mac Remote" app that starts the server,
+  so macOS grants Accessibility, Screen Recording and Automation to Mac Remote only. Other Python scripts on the Mac
+  don't inherit them. (Without Apple's command line tools it falls back to Python and says so.)
 - **Private files.** The `state/` folder (access code, certificate key) and the log are readable only by your user.
   The background service never writes the link to its log.
 - **Nothing on the internet.** The Mac only listens on your network (or your Tailscale network). Nothing is opened
   on your router, and no data goes to any server run by this project.
+
+## Limits to be aware of
+
+- **First connection.** Safari's certificate warning can't tell your Mac from someone else on the same Wi-Fi. Make the
+  first connection on a network you trust. If the warning comes back later and you didn't reinstall, stop.
+- **Not audited.** This is a personal project reviewed by its author, not an independent security audit.
+- **Undocumented macOS features.** Mission Control/Show Desktop use the Dock's private notification, and Now Playing
+  uses mediaremote-adapter. macOS updates can break them; they don't affect the protections above.
 
 ## What the access code allows
 
