@@ -12,7 +12,7 @@ On the Mac, open Terminal and paste:
 curl -fsSL https://github.com/Xuf313/mac-remote/releases/latest/download/install.sh | bash
 ```
 
-It downloads only the app (about 50 KB, checked against a published SHA-256), installs it in
+It downloads only the app (about 200 KB, checked against a published SHA-256), installs it in
 `~/Library/Application Support/Mac Remote`, and makes it start by itself at every login. Run the same line again to update;
 your settings and access code are kept. Needs macOS with Python 3.10+ (`xcode-select --install` if it's missing).
 

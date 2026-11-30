@@ -18,7 +18,7 @@ jobs:
           tar -czf dist/mac-remote.tar.gz \
             server.py mac_input.py now_playing.py away.py deck.py security.py requirements.txt static \
             install.sh install.command uninstall.command show-link.command make-dia-launcher.command \
-            launcher assets README.md SECURITY.md LICENSE
+            launcher assets/MacRemote.icns README.md SECURITY.md LICENSE
           (cd dist && shasum -a 256 mac-remote.tar.gz > mac-remote.tar.gz.sha256)
           cp install.sh dist/install.sh
       - name: Publish the release
