@@ -100,8 +100,10 @@ MEDIA_STATE_JAVASCRIPT = (
     " if (!media) { const player = [...document.querySelectorAll('iframe')].find(frame => {"
     " const box = frame.getBoundingClientRect(); return box.width >= 320 && box.height >= 180; });"
     " if (!player) return 'none';"
-    " return JSON.stringify({ title, artist, artwork, position: null, duration: null, paused: false, embedded: true }); }"
-    " return JSON.stringify({ title, artist, artwork, position: media.currentTime, duration: media.duration, paused: media.paused }); })()"
+    " return JSON.stringify({ url: location.href, pageTitle: document.title, title, artist, artwork,"
+    " position: null, duration: null, paused: false, embedded: true }); }"
+    " return JSON.stringify({ url: location.href, pageTitle: document.title, title, artist, artwork,"
+    " position: media.currentTime, duration: media.duration, paused: media.paused }); })()"
 )
 MEDIA_SEEK_JAVASCRIPT = (
     "(() => { if (location.hostname.endsWith('netflix.com')) return ''; " + PICK_MEDIA_JAVASCRIPT +
@@ -204,12 +206,23 @@ def media_seek_javascript(target_expression):
     return MEDIA_SEEK_JAVASCRIPT.replace("{target}", target_expression)
 
 
+def unwrap_javascript_result(result):
+    if len(result) >= 2 and result.startswith('"') and result.endswith('"'):
+        try:
+            value = json.loads(result)
+        except ValueError:
+            return result
+        if isinstance(value, str):
+            return value
+    return result
+
+
 async def run_browser_javascript(browser, code):
     if browser == "Safari":
         script = SAFARI_JAVASCRIPT_SCRIPT.format(code=applescript_string(code))
     else:
         script = CHROMIUM_JAVASCRIPT_SCRIPT.format(app=browser, code=applescript_string(code))
-    return await run_applescript(script)
+    return unwrap_javascript_result(await run_applescript(script))
 
 
 class NowPlayingWatcher:
@@ -301,12 +314,6 @@ class NowPlayingWatcher:
     async def read_browser(self, browser):
         script = SAFARI_TAB_SCRIPT if browser == "Safari" else CHROMIUM_TAB_SCRIPT.format(app=browser)
         url, _, tab_title = (await run_applescript(script)).partition("\n")
-        if not url.startswith(("http://", "https://")):
-            return None
-        host = (urlparse(url).hostname or "").lower()
-        site = site_label(host)
-        video_id = youtube_video_id(url)
-        youtube_thumbnail = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None
         page_state = await run_browser_javascript(browser, MEDIA_STATE_JAVASCRIPT)
         if page_state == "none":
             return None
@@ -314,7 +321,18 @@ class NowPlayingWatcher:
             details = json.loads(page_state) if page_state else None
         except ValueError:
             details = None
-        if isinstance(details, dict):
+        if not isinstance(details, dict):
+            details = None
+        if details:
+            url = details.get("url") or url
+            tab_title = details.get("pageTitle") or tab_title
+        if not url.startswith(("http://", "https://")):
+            return None
+        host = (urlparse(url).hostname or "").lower()
+        site = site_label(host)
+        video_id = youtube_video_id(url)
+        youtube_thumbnail = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None
+        if details:
             artwork = details.get("artwork") or ""
             artist = details.get("artist") or ""
             return {
