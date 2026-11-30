@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package the app files
+        run: |
+          mkdir -p dist
+          tar -czf dist/mac-remote.tar.gz \
+            server.py mac_input.py now_playing.py away.py deck.py security.py requirements.txt static \
+            install.sh install.command uninstall.command show-link.command make-dia-launcher.command \
+            README.md SECURITY.md
+          (cd dist && shasum -a 256 mac-remote.tar.gz > mac-remote.tar.gz.sha256)
+          cp install.sh dist/install.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes

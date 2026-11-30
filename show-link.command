@@ -1,3 +1,3 @@
 #!/bin/bash
-cd "$(dirname "$0")"
-.venv/bin/python3 server.py --print-url
+PROJECT_DIR="$(cd "$(dirname "$(readlink "$0" || echo "$0")")" && pwd)"
+cd "$PROJECT_DIR" && .venv/bin/python3 server.py --print-url

@@ -1,7 +1,5 @@
 import argparse
 import asyncio
-import datetime
-import ipaddress
 import json
 import logging
 import os
@@ -17,10 +15,21 @@ from aiohttp import WSMsgType, web
 from away import KeepAwake, ScreenPreview
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
+from security import (
+    MAX_QUERY_CHARACTERS,
+    MAX_TEXT_CHARACTERS,
+    MAX_URL_CHARACTERS,
+    SECURITY_HEADERS,
+    FailedAttempts,
+    ensure_certificate,
+    same_origin,
+    tailscale_identity,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATE_DIR = BASE_DIR / "state"
 CERT_FILE = STATE_DIR / "cert.pem"
+AUTHORITY_FILE = STATE_DIR / "ca.pem"
 KEY_FILE = STATE_DIR / "key.pem"
 CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
@@ -73,68 +82,19 @@ def host_names():
     return sorted({bonjour_name(), socket.gethostname(), "localhost"})
 
 
-def load_token():
-    STATE_DIR.mkdir(exist_ok=True)
-    if TOKEN_FILE.exists():
+def prepare_state_dir():
+    STATE_DIR.mkdir(mode=0o700, exist_ok=True)
+    STATE_DIR.chmod(0o700)
+
+
+def load_token(reset=False):
+    prepare_state_dir()
+    if TOKEN_FILE.exists() and not reset:
         return TOKEN_FILE.read_text().strip()
     token = secrets.token_urlsafe(16)
     TOKEN_FILE.write_text(token)
     TOKEN_FILE.chmod(0o600)
     return token
-
-
-def ensure_certificate(lan_ip, dns_names):
-    signature = " ".join(dns_names)
-    if CERT_FILE.exists() and KEY_FILE.exists() and CERT_HOSTS_FILE.exists():
-        if CERT_HOSTS_FILE.read_text() == signature:
-            return
-
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
-    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-
-    private_key = ec.generate_private_key(ec.SECP256R1())
-    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"Mac Remote {lan_ip}")])
-    now = datetime.datetime.now(datetime.timezone.utc)
-    alternative_names = [x509.IPAddress(ipaddress.ip_address(lan_ip))] + [x509.DNSName(name) for name in dns_names]
-    certificate = (
-        x509.CertificateBuilder()
-        .subject_name(subject)
-        .issuer_name(subject)
-        .public_key(private_key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(days=1))
-        .not_valid_after(now + datetime.timedelta(days=800))
-        .add_extension(x509.SubjectAlternativeName(alternative_names), critical=False)
-        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-        .add_extension(
-            x509.KeyUsage(
-                digital_signature=True,
-                content_commitment=False,
-                key_encipherment=False,
-                data_encipherment=False,
-                key_agreement=False,
-                key_cert_sign=True,
-                crl_sign=False,
-                encipher_only=False,
-                decipher_only=False,
-            ),
-            critical=True,
-        )
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-        .add_extension(x509.SubjectKeyIdentifier.from_public_key(private_key.public_key()), critical=False)
-        .sign(private_key, hashes.SHA256())
-    )
-    KEY_FILE.write_bytes(
-        private_key.private_bytes(
-            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
-        )
-    )
-    KEY_FILE.chmod(0o600)
-    CERT_FILE.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
-    CERT_HOSTS_FILE.write_text(signature)
-    log.info("Generated new certificate for %s", signature)
 
 
 def build_dispatch(controller):
@@ -145,7 +105,7 @@ def build_dispatch(controller):
         "button": lambda message: controller.set_button(message.get("button", "left"), bool(message["pressed"])),
         "key": lambda message: controller.press_key(message["name"]),
         "media": lambda message: controller.press_media_key(message["name"]),
-        "text": lambda message: controller.type_text(str(message["value"])),
+        "text": lambda message: controller.type_text(str(message["value"])[:MAX_TEXT_CHARACTERS]),
         "center": lambda message: controller.center(),
         "shortcut": lambda message: controller.press_shortcut(message["name"]),
     }
@@ -173,9 +133,19 @@ def build_app(controller, token, deck):
     keep_awake = KeepAwake()
     preview = ScreenPreview(broadcast_preview)
     background_tasks = set()
+    failed_attempts = FailedAttempts()
 
     def authorized(request):
-        return secrets.compare_digest(request.query.get("token", ""), token)
+        address = request.remote or "unknown"
+        if failed_attempts.blocked(address):
+            raise web.HTTPTooManyRequests()
+        if secrets.compare_digest(request.query.get("token", ""), token):
+            return True
+        failed_attempts.record(address)
+        return False
+
+    async def add_security_headers(request, response):
+        response.headers.update(SECURITY_HEADERS)
 
     async def artwork(request):
         if not authorized(request) or not ARTWORK_FILE.exists():
@@ -236,7 +206,7 @@ def build_app(controller, token, deck):
         elif action == "openApp":
             await deck.open_app(str(message.get("name", "")))
         elif action == "openUrl":
-            await deck.open_url(str(message.get("url", "")))
+            await deck.open_url(str(message.get("url", ""))[:MAX_URL_CHARACTERS])
         elif action == "missionControl":
             await deck.mission_control()
         elif action == "showDesktop":
@@ -248,7 +218,7 @@ def build_app(controller, token, deck):
         elif action == "closeWindow":
             await deck.close_window(int(message["pid"]))
         elif action == "find":
-            results = await deck.find(str(message.get("query", "")))
+            results = await deck.find(str(message.get("query", ""))[:MAX_QUERY_CHARACTERS])
             await connection.send_json({"type": "findResults", "id": message.get("id"), "results": results})
         elif action == "reveal":
             await deck.reveal(str(message.get("path", "")))
@@ -258,15 +228,15 @@ def build_app(controller, token, deck):
 
     async def certificate(request):
         return web.Response(
-            body=CERT_FILE.read_bytes(),
+            body=AUTHORITY_FILE.read_bytes(),
             content_type="application/x-x509-ca-cert",
             headers={"Content-Disposition": 'attachment; filename="mac-remote.crt"'},
         )
 
     async def websocket(request):
-        if not authorized(request):
+        if not same_origin(request) or not authorized(request):
             raise web.HTTPForbidden()
-        connection = web.WebSocketResponse(heartbeat=10)
+        connection = web.WebSocketResponse(heartbeat=10, max_msg_size=64 * 1024)
         await connection.prepare(request)
         log.info("Remote connected from %s", request.remote)
         screen_width, screen_height = controller.screen_size()
@@ -297,6 +267,7 @@ def build_app(controller, token, deck):
         return connection
 
     app = web.Application()
+    app.on_response_prepare.append(add_security_headers)
     app.router.add_get("/", index)
     app.router.add_get("/remote.crt", certificate)
     app.router.add_get("/ws", websocket)
@@ -337,6 +308,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="log input instead of controlling the Mac")
     parser.add_argument("--print-url", action="store_true", help="print the iPhone link and QR code, then exit")
     parser.add_argument("--check-now-playing", action="store_true", help="print what is detected as playing, then exit")
+    parser.add_argument("--reset-token", action="store_true", help="make a new access code (old links stop working), then exit")
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -346,12 +318,21 @@ def main():
         return
 
     lan_ip = detect_lan_ip()
-    token = load_token()
-    ensure_certificate(lan_ip, host_names())
-    url = f"https://{bonjour_name()}:{arguments.port}/?token={token}"
-    print(f"\nOpen on your iPhone (same Wi-Fi):\n{url}\n")
-    print(f"If that name does not load, use: https://{lan_ip}:{arguments.port}/?token={token}\n")
-    print_qr(url)
+    token = load_token(reset=arguments.reset_token)
+    tailscale_names, tailscale_ips = tailscale_identity()
+    ensure_certificate(STATE_DIR, lan_ip, host_names() + tailscale_names, tailscale_ips)
+    running_as_service = bool(os.environ.get("MAC_REMOTE_SERVICE"))
+    if not running_as_service or arguments.print_url:
+        url = f"https://{bonjour_name()}:{arguments.port}/?token={token}"
+        print(f"\nOpen on your iPhone (same Wi-Fi):\n{url}\n")
+        print(f"If that name does not load, use: https://{lan_ip}:{arguments.port}/?token={token}")
+        if tailscale_ips:
+            print(f"From anywhere with Tailscale: https://{tailscale_ips[0]}:{arguments.port}/?token={token}")
+        print()
+        print_qr(url)
+    if arguments.reset_token:
+        print("New access code made. Old links stop working once the service restarts.")
+        return
     if arguments.print_url:
         return
 

@@ -2,26 +2,41 @@
 
 iPhone → Mac remote: point the phone like a presentation pointer, or use it as a trackpad.
 
-## Set up once (runs by itself after that)
+## Install
 
-1. In Finder, double-click **install.command** (first time: right-click → Open if macOS asks).
-   It installs everything and makes Mac Remote start automatically every time you log in.
-2. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Python** (or python3).
-   The remote starts working a few seconds later.
-3. On the iPhone (same Wi-Fi), scan the QR code in the Terminal window, or open the
-   `https://<your-mac>.local:8443/?token=…` link in Safari.
-4. Safari warns about the certificate: **Show Details → visit this website → Visit Website**.
-5. Tap **Continue → Allow** motion access, then **Share → Add to Home Screen**.
+On the Mac, open Terminal and paste:
 
-From then on just tap the Home Screen icon. Nothing to start on the Mac.
+```bash
+curl -fsSL https://github.com/Xuf313/mac-remote/releases/latest/download/install.sh | bash
+```
 
-- Need the link again: double-click **show-link.command**.
-- Stop it starting at login: double-click **uninstall.command**.
-- Something wrong: see `~/Library/Logs/mac-remote.log`.
-- If the status stays "Connecting…": open `https://<your-mac>.local:8443/remote.crt` on the iPhone, install the
-  profile (Settings → Profile Downloaded), then enable it in Settings → General → About → Certificate Trust Settings.
+It downloads only the app (about 50 KB, checked against a published SHA-256), installs it in
+`~/Library/Application Support/Mac Remote`, and makes it start by itself at every login. Run the same line again to update;
+your settings and access code are kept. Needs macOS with Python 3.10+ (`xcode-select --install` if it's missing).
 
-Run by hand instead (for testing): `source .venv/bin/activate && python3 server.py` (grant Terminal Accessibility).
+Then:
+
+1. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Python** (or python3).
+2. On the iPhone (same Wi-Fi), scan the QR code in Terminal, or open the printed `https://…:8443/?token=…` link in Safari.
+3. Safari warns about the certificate: **Show Details → visit this website → Visit Website**.
+4. Tap **Continue → Allow** motion access, then **Share → Add to Home Screen**.
+
+From then on just tap the Home Screen icon.
+
+- Link again: `~/Applications/Mac Remote/show-link.command`
+- Remove everything: `~/Applications/Mac Remote/uninstall.command`
+- New access code (if you shared the link): `cd "$HOME/Library/Application Support/Mac Remote/app" && .venv/bin/python3 server.py --reset-token && launchctl kickstart -k gui/$(id -u)/com.mac-remote.server`
+- Log: `~/Library/Logs/mac-remote.log`
+- Stuck on "Connecting…": open `https://<your-mac>.local:8443/remote.crt` on the iPhone, install the profile
+  (Settings → Profile Downloaded) and enable it in Settings → General → About → Certificate Trust Settings.
+  This certificate can only vouch for local and Tailscale addresses; see [SECURITY.md](SECURITY.md).
+
+Anyone with your link can control your Mac. Read [SECURITY.md](SECURITY.md) for what's protected and how.
+
+### From a copy of this repository
+
+Double-click **install.command** (right-click → Open the first time). Same result, using the files in the folder.
+To publish a new version for the one-line install, push a tag like `v1.0.0`; the Release workflow packages the app.
 
 ## Controls
 

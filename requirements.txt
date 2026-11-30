@@ -1,5 +1,5 @@
-aiohttp>=3.9
-cryptography>=42
-qrcode>=7.4
-pyobjc-framework-Quartz>=10 ; sys_platform == "darwin"
-pyobjc-framework-ApplicationServices>=10 ; sys_platform == "darwin"
+aiohttp==3.14.5
+cryptography==50.0.2
+qrcode==8.2
+pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices==13.1 ; sys_platform == "darwin"
