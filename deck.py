@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -164,15 +165,21 @@ class MacDeck:
         if application is None:
             log.info("Quit: no app with process %s", process)
             return
-        accepted = application.terminate()
-        log.info("Quit %s: %s", application.localizedName(), "asked" if accepted else "refused, pressing Command-Q")
+        name = application.localizedName()
+        if application.terminate():
+            log.info("Quit %s: asked it to quit", name)
+            return
+        if not process_running(process):
+            return
+        application.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
         for _ in range(QUIT_CHECKS):
             await asyncio.sleep(QUIT_CHECK_SECONDS)
-            if application.isTerminated():
+            front = await self.front_app()
+            if front and front["pid"] == process:
+                log.info("Quit %s: it refused, pressing Command-Q", name)
+                self.press_shortcut("quit_app")
                 return
-        application.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
-        await asyncio.sleep(QUIT_CHECK_SECONDS)
-        self.press_shortcut("quit_app")
+        log.info("Quit %s: it refused and didn't come to the front, so nothing else was pressed", name)
 
     async def close_window(self, process):
         try:
@@ -272,3 +279,13 @@ def front_window_app():
             continue
         return {"name": str(application.localizedName() or window.get("kCGWindowOwnerName", "")), "pid": process}
     return None
+
+
+def process_running(process):
+    try:
+        os.kill(process, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
