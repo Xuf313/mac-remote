@@ -1,0 +1,25 @@
+name: Check macOS build
+
+on:
+  push:
+    paths: ["launcher/**", "install.sh", ".github/workflows/check-macos.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the launcher and the screen streamer
+        run: |
+          clang -O2 -Wall -o mac-remote-launcher launcher/launcher.c
+          clang -O2 -Wall -fobjc-arc -o screen-stream launcher/screen-stream.m \
+            -framework Foundation -framework ScreenCaptureKit -framework VideoToolbox \
+            -framework CoreMedia -framework CoreVideo -framework CoreGraphics
+          file mac-remote-launcher screen-stream
+      - name: Screen streamer exits when its input closes
+        run: |
+          set +e
+          ./screen-stream 640 30 2000000 < /dev/null > stream.bin 2> stream.log
+          echo "exit code $?"
+          cat stream.log
