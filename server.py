@@ -1,11 +1,14 @@
 import argparse
+import asyncio
 import datetime
 import ipaddress
 import json
 import logging
+import os
 import secrets
 import socket
 import ssl
+import subprocess
 from pathlib import Path
 
 from aiohttp import WSMsgType, web
@@ -38,12 +41,18 @@ def detect_lan_ip():
             return "127.0.0.1"
 
 
+def bonjour_name():
+    try:
+        local_host_name = subprocess.run(
+            ["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=2
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        local_host_name = ""
+    return f"{local_host_name or socket.gethostname().split('.')[0]}.local"
+
+
 def host_names():
-    hostname = socket.gethostname()
-    names = {hostname, "localhost"}
-    if not hostname.endswith(".local"):
-        names.add(f"{hostname.split('.')[0]}.local")
-    return sorted(names)
+    return sorted({bonjour_name(), socket.gethostname(), "localhost"})
 
 
 def load_token():
@@ -57,7 +66,7 @@ def load_token():
 
 
 def ensure_certificate(lan_ip, dns_names):
-    signature = " ".join([lan_ip, *dns_names])
+    signature = " ".join(dns_names)
     if CERT_FILE.exists() and KEY_FILE.exists() and CERT_HOSTS_FILE.exists():
         if CERT_HOSTS_FILE.read_text() == signature:
             return
@@ -172,36 +181,58 @@ def print_qr(url):
     code.print_ascii(invert=True)
 
 
+def restart_when_accessibility_granted(accessibility_granted):
+    async def start_watching(app):
+        async def watch():
+            while not accessibility_granted(prompt=False):
+                await asyncio.sleep(3)
+            log.info("Accessibility access granted, restarting to apply it")
+            os._exit(0)
+
+        app["accessibility_watch"] = asyncio.create_task(watch())
+
+    return start_watching
+
+
 def main():
     parser = argparse.ArgumentParser(description="iPhone air-mouse remote for macOS")
     parser.add_argument("--port", type=int, default=8443)
     parser.add_argument("--dry-run", action="store_true", help="log input instead of controlling the Mac")
+    parser.add_argument("--print-url", action="store_true", help="print the iPhone link and QR code, then exit")
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+    lan_ip = detect_lan_ip()
+    token = load_token()
+    ensure_certificate(lan_ip, host_names())
+    url = f"https://{bonjour_name()}:{arguments.port}/?token={token}"
+    print(f"\nOpen on your iPhone (same Wi-Fi):\n{url}\n")
+    print(f"If that name does not load, use: https://{lan_ip}:{arguments.port}/?token={token}\n")
+    print_qr(url)
+    if arguments.print_url:
+        return
+
+    app_startup_tasks = []
     if arguments.dry_run:
         controller = DryRunInput()
     else:
         from mac_input import MacInput, accessibility_granted
 
-        if not accessibility_granted():
+        if not accessibility_granted() and os.environ.get("MAC_REMOTE_SERVICE"):
+            app_startup_tasks.append(restart_when_accessibility_granted(accessibility_granted))
+        if not accessibility_granted(prompt=False):
             log.warning(
-                "Accessibility access is missing. Enable your terminal app in "
-                "System Settings > Privacy & Security > Accessibility, then restart this script."
+                "Accessibility access is missing. In System Settings > Privacy & Security > Accessibility, "
+                "turn on Terminal (when run by hand) or python3 (when run as a login service)."
             )
         controller = MacInput()
 
-    lan_ip = detect_lan_ip()
-    token = load_token()
-    ensure_certificate(lan_ip, host_names())
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-
-    url = f"https://{lan_ip}:{arguments.port}/?token={token}"
-    print(f"\nOpen on your iPhone (same Wi-Fi):\n{url}\n")
-    print_qr(url)
+    app = build_app(controller, token)
+    app.on_startup.extend(app_startup_tasks)
     web.run_app(
-        build_app(controller, token),
+        app,
         host="0.0.0.0",
         port=arguments.port,
         ssl_context=ssl_context,

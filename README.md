@@ -1,21 +1,27 @@
 # Mac Remote
 
-iPhone → Mac air-mouse remote. Point and turn the phone to move the cursor (gyroscope, like a smart-TV pointer remote).
+iPhone → Mac remote: point the phone like a presentation pointer, or use it as a trackpad.
 
-## Run (on the Mac)
+## Set up once (runs by itself after that)
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-python3 server.py
-```
+1. In Finder, double-click **install.command** (first time: right-click → Open if macOS asks).
+   It installs everything and makes Mac Remote start automatically every time you log in.
+2. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Python** (or python3).
+   The remote starts working a few seconds later.
+3. On the iPhone (same Wi-Fi), scan the QR code in the Terminal window, or open the
+   `https://<your-mac>.local:8443/?token=…` link in Safari.
+4. Safari warns about the certificate: **Show Details → visit this website → Visit Website**.
+5. Tap **Continue → Allow** motion access, then **Share → Add to Home Screen**.
 
-1. Grant your terminal app **Accessibility** (System Settings → Privacy & Security → Accessibility), then rerun.
-2. iPhone on the same Wi-Fi: scan the QR code printed in the terminal.
-3. Safari warns about the certificate: **Show Details → visit this website**.
-4. Tap **Start → Allow** motion access.
+From then on just tap the Home Screen icon. Nothing to start on the Mac.
 
-If the status stays "Connecting…": open `https://<mac-ip>:8443/remote.crt` on the iPhone, install the profile
-(Settings → Profile Downloaded), then enable it in Settings → General → About → Certificate Trust Settings.
+- Need the link again: double-click **show-link.command**.
+- Stop it starting at login: double-click **uninstall.command**.
+- Something wrong: see `~/Library/Logs/mac-remote.log`.
+- If the status stays "Connecting…": open `https://<your-mac>.local:8443/remote.crt` on the iPhone, install the
+  profile (Settings → Profile Downloaded), then enable it in Settings → General → About → Certificate Trust Settings.
+
+Run by hand instead (for testing): `source .venv/bin/activate && python3 server.py` (grant Terminal Accessibility).
 
 ## Controls
 

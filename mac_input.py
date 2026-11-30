@@ -31,12 +31,12 @@ SYSTEM_DEFINED_EVENT = 14
 AUX_CONTROL_SUBTYPE = 8
 
 
-def accessibility_granted():
+def accessibility_granted(prompt=True):
     try:
         from HIServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
     except ImportError:
         return True
-    return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}))
+    return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
 
 
 def post(event):
