@@ -157,6 +157,35 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .primary-button { width: 100%; height: 50px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 600; letter-spacing: -.41px; }
 .primary-button:active { opacity: .8; }
 
+.latency { font-variant-numeric: tabular-nums; white-space: pre; }
+.latency.slow { color: #ff9f0a; }
+.preview { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.preview::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .2), rgba(0, 0, 0, .55)); }
+.surface.has-preview .preview.loaded { opacity: .5; }
+.preview-badge { position: absolute; left: 14px; top: 12px; z-index: 2; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #fff; display: none; }
+.surface.has-preview .preview-badge { display: block; }
+.surface.has-preview .touch-title, .surface.has-preview .touch-hint { text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.touch-area { z-index: 1; }
+.banner { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border-radius: 14px; background: color-mix(in srgb, #ff9f0a 16%, var(--background)); font-size: 13px; line-height: 1.3; }
+.banner b { display: block; font-weight: 600; }
+.banner span { color: var(--secondary-label); }
+.banner button { margin-left: auto; flex: none; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--blue); color: #fff; font-weight: 600; font-size: 14px; }
+.notice { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); z-index: 50; transform: translate(-50%, -140%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 18px; background: var(--cell); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 14px; text-align: center; transition: transform .35s cubic-bezier(.32, .72, 0, 1); }
+.notice.on { transform: translate(-50%, 0); }
+#offline { position: fixed; inset: 0; z-index: 35; background: var(--background); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 56px) 24px calc(env(safe-area-inset-bottom) + 24px); text-align: center; }
+#offline .offline-icon { width: 80px; height: 80px; margin: 0 auto 20px; border-radius: 22px; background: var(--key); display: grid; place-items: center; color: #ff9f0a; }
+#offline h1 { margin: 0 0 8px; font: 700 26px -apple-system, "SF Pro Display", system-ui, sans-serif; }
+#offline > p { margin: 0; color: var(--secondary-label); font-size: 15px; line-height: 1.45; }
+.checks { margin-top: 26px; text-align: left; border-radius: 12px; background: var(--grouped-background); overflow: hidden; }
+.checks > div { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 15px; }
+.checks > div + div { box-shadow: inset 16px 0 0 var(--grouped-background), inset 0 .5px 0 var(--separator); }
+.checks i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; color: #fff; flex: none; background: var(--green); }
+.checks i.bad { background: var(--red); }
+.checks i.unknown { background: #ff9f0a; }
+.checks small { display: block; color: var(--secondary-label); font-size: 13px; margin-top: 1px; }
+.reconnecting { margin-top: 16px; font-size: 13px; color: var(--secondary-label); }
+#offline .actions { margin-top: auto; padding-top: 20px; }
+#offline .actions button { width: 100%; height: 50px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 600; }
 .offscreen { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
 @media (max-height: 640px) { body { gap: 10px; } .browser-bar { height: 40px; } .browser-bar button { height: 34px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ripple { animation: none; } .sheet, .switch::after { transition: none; } }
@@ -210,7 +239,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 
 <header class="navigation">
   <button class="bar-button" id="lock-button" aria-label="Always aim"><svg class="glyph"><use href="#g-scope"/></svg></button>
-  <div class="device" id="device"><strong>Mac</strong><span><i></i><span id="status-text">Connecting…</span></span></div>
+  <div class="device" id="device"><strong>Mac</strong><span><i></i><span id="status-text">Connecting…</span><span id="latency-text" class="latency"></span></span></div>
   <button class="bar-button" id="settings-button" aria-label="Settings"><svg class="glyph"><use href="#g-ellipsis"/></svg></button>
 </header>
 
@@ -220,7 +249,11 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <button role="tab" data-mode="trackpad" aria-selected="false">Trackpad</button>
 </div>
 
+<div class="banner" id="slow-banner" hidden><div><b id="slow-banner-title">Slow connection</b><span>Trackpad works better at this delay.</span></div><button id="slow-banner-switch">Switch</button></div>
+
 <div class="surface" id="surface">
+  <div class="preview" id="preview"></div>
+  <span class="preview-badge">Live screen</span>
   <button class="edge up" data-key="up" data-repeat aria-label="Up"><svg class="glyph"><use href="#g-chevron"/></svg></button>
   <button class="edge right" data-key="right" data-repeat aria-label="Right"><svg class="glyph"><use href="#g-chevron"/></svg></button>
   <button class="edge down" data-key="down" data-repeat aria-label="Down"><svg class="glyph"><use href="#g-chevron"/></svg></button>
@@ -277,15 +310,38 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <div class="group">
     <div class="row"><span class="text">Always Aim</span><button class="switch" id="lock-switch" role="switch" aria-checked="false" aria-label="Always aim"></button></div>
     <div class="row"><span class="text">Natural Scrolling</span><button class="switch" id="natural-switch" role="switch" aria-checked="true" aria-label="Natural scrolling"></button></div>
+    <div class="row"><span class="text">Trackpad on Slow Connections</span><button class="switch" id="auto-trackpad-switch" role="switch" aria-checked="true" aria-label="Switch to Trackpad on slow connections"></button></div>
   </div>
   <p class="footer">Point works like a presentation pointer: the cursor goes where the top of the iPhone points. If your aim and the cursor drift apart, press Center while pointing at the middle of the screen.</p>
+  <p class="group-title">Away From Home</p>
+  <div class="group">
+    <div class="row"><span class="text">Keep Mac Awake</span><button class="switch" id="keep-awake-switch" role="switch" aria-checked="true" aria-label="Keep Mac awake"></button></div>
+    <div class="row"><span class="text">Live Screen Preview</span><button class="switch" id="preview-switch" role="switch" aria-checked="false" aria-label="Live screen preview"></button></div>
+  </div>
+  <p class="footer">Keep Mac Awake stops the Mac sleeping while the remote is connected and for 30 minutes after. Live Screen Preview shows a small picture of the Mac's screen in the touch area; it uses more mobile data and needs Screen Recording permission for Python on the Mac.</p>
   <div id="now-playing-group">
     <p class="group-title">Lock Screen &amp; Dynamic Island</p>
     <div class="group">
       <div class="row"><span class="text">Media Controls</span><button class="switch" id="now-playing-switch" role="switch" aria-checked="false" aria-label="Media controls in Dynamic Island and Lock Screen"></button></div>
     </div>
-    <p class="footer">Shows what's playing on the Mac (Spotify, Music or YouTube) with its artwork and progress in the Dynamic Island and on the Lock Screen. Play/pause, skip back/forward and the progress bar control the Mac. Uses a silent audio track, so it stops music playing on the iPhone.</p>
+    <p class="footer">Shows what's playing on the Mac with its artwork and progress in the Dynamic Island and on the Lock Screen. Play/pause, skip back/forward and the progress bar control the Mac. This pauses music playing on this iPhone, and turns itself off when you start music here.</p>
   </div>
+</section>
+
+<div class="notice" id="notice" role="status"></div>
+
+<section id="offline" hidden>
+  <div class="offline-icon"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg></div>
+  <h1>Can't reach your Mac</h1>
+  <p>The remote keeps trying by itself. Check these while you wait.</p>
+  <div class="checks">
+    <div id="check-tailscale"><i class="unknown">?</i><div>Tailscale may be off on this iPhone<small>Open the Tailscale app and turn it on, then come back</small></div></div>
+    <div id="check-online"><i></i><div><span></span><small></small></div></div>
+    <div id="check-awake"><i></i><div><span></span><small></small></div></div>
+    <div id="check-link"><i>✓</i><div>Same link as before<small id="check-link-detail"></small></div></div>
+  </div>
+  <p class="reconnecting">Reconnecting… this also happens after Safari pauses in the background.</p>
+  <div class="actions"><button id="try-again-button">Try Again</button></div>
 </section>
 
 <input id="keyboard-input" class="offscreen" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -364,6 +420,19 @@ let nowPlayingEnabled = readStored("nowPlaying", 0) === 1;
 let nowPlayingAudio = null;
 let nowPlayingArtworkUrl = null;
 let macNowPlaying = null;
+let keepAwakeEnabled = readStored("keepAwake", 1) === 1;
+let previewEnabled = readStored("preview", 0) === 1;
+let autoTrackpad = readStored("autoTrackpad", 1) === 1;
+let roundTripSamples = [];
+let roundTripMilliseconds = null;
+let lastPongTime = 0;
+let lastHeardTime = 0;
+let pingTimer = null;
+let offlineTimer = null;
+let slowBannerDismissed = false;
+let switchedForSlowConnection = false;
+let pausingNowPlayingOnPurpose = false;
+let noticeTimer = null;
 let screenWidth = 1512;
 let speedPercent = readStored("speedPercent", 50);
 let naturalScrolling = readStored("naturalScrolling", 1) === 1;
@@ -410,13 +479,22 @@ function connect() {
   socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
   socket.onopen = () => {
     setStatus(true);
+    lastHeardTime = Date.now();
+    lastPongTime = Date.now();
+    hideOffline();
+    socket.send(JSON.stringify({ type: "keepAwake", enabled: keepAwakeEnabled }));
+    socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled }));
+    startPinging();
     if (nowPlayingEnabled) socket.send(JSON.stringify({ type: "nowPlaying", enabled: true }));
     queuedMessages.splice(0).forEach(message => socket.send(JSON.stringify(message)));
   };
   socket.onmessage = event => {
     try {
       const message = JSON.parse(event.data);
+      lastHeardTime = Date.now();
       if (message.type === "screen" && message.width > 0) screenWidth = message.width;
+      if (message.type === "pong") recordRoundTrip(message.sent);
+      if (message.type === "preview") loadPreview(message.version);
       if (message.type === "nowPlaying") {
         macNowPlaying = message.info;
         updateNowPlayingMetadata();
@@ -426,6 +504,8 @@ function connect() {
   };
   socket.onclose = () => {
     setStatus(false);
+    stopPinging();
+    scheduleOffline();
     setTimeout(connect, 1000);
   };
 }
@@ -433,6 +513,11 @@ function connect() {
 function setStatus(connected) {
   deviceElement.classList.toggle("online", connected);
   statusText.textContent = connected ? "Connected" : "Connecting…";
+  if (!connected) {
+    roundTripSamples = [];
+    roundTripMilliseconds = null;
+  }
+  renderLatency();
   updateNowPlayingMetadata();
 }
 
@@ -717,12 +802,211 @@ function setPointerLocked(locked) {
 bindPress(lockButton, () => setPointerLocked(!pointerLocked));
 lockSwitch.addEventListener("click", () => { haptic(); setPointerLocked(!pointerLocked); });
 
+const SLOW_ROUND_TRIP_MS = 160;
+const PING_INTERVAL_MS = 2000;
+const PONG_TIMEOUT_MS = 6500;
+const OFFLINE_DELAY_MS = 3000;
+const latencyText = document.getElementById("latency-text");
+const slowBanner = document.getElementById("slow-banner");
+const previewLayer = document.getElementById("preview");
+const offlineScreen = document.getElementById("offline");
+
+function showNotice(message) {
+  const notice = document.getElementById("notice");
+  notice.textContent = message;
+  notice.classList.add("on");
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => notice.classList.remove("on"), 3200);
+}
+
+function startPinging() {
+  stopPinging();
+  pingTimer = setInterval(() => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    if (Date.now() - lastPongTime > PONG_TIMEOUT_MS) {
+      dropConnection();
+      return;
+    }
+    socket.send(JSON.stringify({ type: "ping", sent: performance.now() }));
+  }, PING_INTERVAL_MS);
+  socket.send(JSON.stringify({ type: "ping", sent: performance.now() }));
+}
+
+function dropConnection() {
+  const staleSocket = socket;
+  socket = null;
+  if (staleSocket) {
+    staleSocket.onclose = null;
+    staleSocket.onmessage = null;
+    try { staleSocket.close(); } catch {}
+  }
+  setStatus(false);
+  stopPinging();
+  scheduleOffline();
+  setTimeout(connect, 1000);
+}
+
+function stopPinging() {
+  clearInterval(pingTimer);
+  pingTimer = null;
+}
+
+function recordRoundTrip(sent) {
+  lastPongTime = Date.now();
+  if (typeof sent !== "number") return;
+  roundTripSamples = [...roundTripSamples.slice(-4), performance.now() - sent];
+  const sorted = [...roundTripSamples].sort((first, second) => first - second);
+  roundTripMilliseconds = Math.round(sorted[Math.floor(sorted.length / 2)]);
+  renderLatency();
+  updateSlowConnection();
+}
+
+function connectionIsSlow() {
+  return roundTripMilliseconds !== null && roundTripSamples.length >= 3 && roundTripMilliseconds > SLOW_ROUND_TRIP_MS;
+}
+
+function renderLatency() {
+  latencyText.textContent = roundTripMilliseconds === null ? "" : ` · ${roundTripMilliseconds} ms`;
+  latencyText.classList.toggle("slow", connectionIsSlow());
+}
+
+function updateSlowConnection() {
+  const slow = connectionIsSlow();
+  if (slow && mode === "point" && autoTrackpad && !switchedForSlowConnection) {
+    switchedForSlowConnection = true;
+    setMode("trackpad");
+    showNotice(`Slow connection · switched to Trackpad`);
+  }
+  const showBanner = slow && mode === "point" && !slowBannerDismissed;
+  slowBanner.hidden = !showBanner;
+  if (showBanner) document.getElementById("slow-banner-title").textContent = `Slow connection (${roundTripMilliseconds} ms)`;
+}
+
+document.getElementById("slow-banner-switch").addEventListener("click", () => {
+  haptic();
+  slowBannerDismissed = true;
+  setMode("trackpad");
+});
+
+function loadPreview(version) {
+  if (!previewEnabled) return;
+  const image = new Image();
+  const address = `/preview.jpg?token=${encodeURIComponent(token)}&v=${version}`;
+  image.onload = () => {
+    previewLayer.style.backgroundImage = `url("${address}")`;
+    previewLayer.classList.add("loaded");
+  };
+  image.src = address;
+}
+
+function applyPreviewSetting() {
+  surface.classList.toggle("has-preview", previewEnabled);
+  if (!previewEnabled) {
+    previewLayer.classList.remove("loaded");
+    previewLayer.style.backgroundImage = "";
+  }
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled }));
+}
+
+function isTailscaleAddress(hostname) {
+  const tailscaleRange = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/;
+  return tailscaleRange.test(hostname) || hostname.endsWith(".ts.net") || (!hostname.includes(".") && hostname !== "localhost");
+}
+
+function describeElapsed(milliseconds) {
+  const seconds = Math.round(milliseconds / 1000);
+  if (seconds < 60) return `${seconds} seconds ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+}
+
+function setCheck(id, state, label, detail) {
+  const row = document.getElementById(id);
+  const icon = row.querySelector("i");
+  icon.className = state === "good" ? "" : state;
+  icon.textContent = state === "good" ? "✓" : state === "bad" ? "!" : "?";
+  row.querySelector("span").textContent = label;
+  row.querySelector("small").textContent = detail;
+}
+
+function renderOffline() {
+  document.getElementById("check-tailscale").hidden = !isTailscaleAddress(location.hostname);
+  if (navigator.onLine === false) setCheck("check-online", "bad", "This iPhone is offline", "Check mobile data or Wi-Fi");
+  else setCheck("check-online", "good", "This iPhone is online", "Mobile data or Wi-Fi is working");
+  const heard = lastHeardTime ? `Last heard from your Mac ${describeElapsed(Date.now() - lastHeardTime)}` : "Your Mac hasn't answered yet";
+  if (keepAwakeEnabled) setCheck("check-awake", "good", heard, "Keep Mac Awake is on");
+  else setCheck("check-awake", "unknown", heard, "If it's asleep, turn on Keep Mac Awake next time");
+  document.getElementById("check-link-detail").textContent = location.host;
+}
+
+function scheduleOffline() {
+  if (offlineTimer || !offlineScreen.hidden) return;
+  offlineTimer = setTimeout(() => {
+    offlineTimer = null;
+    if (socket && socket.readyState === WebSocket.OPEN) return;
+    if (!startScreen.hidden) return;
+    renderOffline();
+    offlineScreen.hidden = false;
+  }, OFFLINE_DELAY_MS);
+}
+
+function hideOffline() {
+  clearTimeout(offlineTimer);
+  offlineTimer = null;
+  offlineScreen.hidden = true;
+}
+
+setInterval(() => { if (!offlineScreen.hidden) renderOffline(); }, 1000);
+
+document.getElementById("try-again-button").addEventListener("click", () => {
+  haptic();
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    if (socket) {
+      socket.onclose = null;
+      try { socket.close(); } catch {}
+    }
+    socket = null;
+    connect();
+  }
+});
+
+function bindSettingSwitch(id, getValue, setValue) {
+  const element = document.getElementById(id);
+  element.setAttribute("aria-checked", String(getValue()));
+  element.addEventListener("click", () => {
+    haptic();
+    setValue(!getValue());
+    element.setAttribute("aria-checked", String(getValue()));
+  });
+}
+
+bindSettingSwitch("auto-trackpad-switch", () => autoTrackpad, value => {
+  autoTrackpad = value;
+  writeStored("autoTrackpad", value ? 1 : 0);
+  updateSlowConnection();
+});
+
+bindSettingSwitch("keep-awake-switch", () => keepAwakeEnabled, value => {
+  keepAwakeEnabled = value;
+  writeStored("keepAwake", value ? 1 : 0);
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "keepAwake", enabled: value }));
+});
+
+bindSettingSwitch("preview-switch", () => previewEnabled, value => {
+  previewEnabled = value;
+  writeStored("preview", value ? 1 : 0);
+  applyPreviewSetting();
+});
+
 function setMode(nextMode) {
   mode = nextMode;
   document.body.classList.toggle("trackpad", mode === "trackpad");
   modeButtons.forEach(button => button.setAttribute("aria-selected", String(button.dataset.mode === mode)));
   writeStored("trackpadMode", mode === "trackpad" ? 1 : 0);
   refreshPadState();
+  updateSlowConnection();
 }
 
 modeButtons.forEach(button => button.addEventListener("click", () => {
@@ -923,10 +1207,29 @@ function seekBy(seconds) {
   if (macNowPlaying && macNowPlaying.position !== null) moveMacPosition(macNowPlaying.position + seconds);
 }
 
+function pauseNowPlayingAudio() {
+  if (nowPlayingAudio.paused) return;
+  pausingNowPlayingOnPurpose = true;
+  nowPlayingAudio.pause();
+}
+
 function setNowPlayingState(playing) {
   navigator.mediaSession.playbackState = playing ? "playing" : "paused";
   if (playing) nowPlayingAudio.play().catch(() => {});
-  else nowPlayingAudio.pause();
+  else pauseNowPlayingAudio();
+}
+
+function handleNowPlayingInterrupted() {
+  if (pausingNowPlayingOnPurpose) {
+    pausingNowPlayingOnPurpose = false;
+    return;
+  }
+  if (!nowPlayingEnabled) return;
+  nowPlayingEnabled = false;
+  stopNowPlaying();
+  nowPlayingSwitch.setAttribute("aria-checked", "false");
+  writeStored("nowPlaying", 0);
+  showNotice("Media Controls off · music started on iPhone");
 }
 
 async function startNowPlaying() {
@@ -935,6 +1238,7 @@ async function startNowPlaying() {
     nowPlayingAudio = new Audio(silentAudioUrl());
     nowPlayingAudio.loop = true;
     nowPlayingAudio.setAttribute("playsinline", "");
+    nowPlayingAudio.addEventListener("pause", handleNowPlayingInterrupted);
   }
   try {
     await nowPlayingAudio.play();
@@ -968,7 +1272,7 @@ async function startNowPlaying() {
 
 function stopNowPlaying() {
   if (!nowPlayingAudio) return;
-  nowPlayingAudio.pause();
+  pauseNowPlayingAudio();
   send({ type: "nowPlaying", enabled: false });
   macNowPlaying = null;
   ["play", "pause", "seekbackward", "seekforward", "seekto"].forEach(action => {
@@ -991,6 +1295,7 @@ nowPlayingSwitch.addEventListener("click", async () => {
 });
 
 setMode(mode);
+applyPreviewSetting();
 connect();
 </script>
 </body>

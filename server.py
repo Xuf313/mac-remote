@@ -14,6 +14,7 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
+from away import KeepAwake, ScreenPreview
 from now_playing import NowPlayingWatcher, image_content_type
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -157,9 +158,19 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
+async def broadcast_preview(connections, version):
+    for connection in list(connections):
+        try:
+            await connection.send_json({"type": "preview", "version": version})
+        except Exception:
+            connections.discard(connection)
+
+
 def build_app(controller, token):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
+    keep_awake = KeepAwake()
+    preview = ScreenPreview(broadcast_preview)
     background_tasks = set()
 
     def authorized(request):
@@ -183,6 +194,25 @@ def build_app(controller, token):
             await watcher.seek_by(float(message["seconds"]), controller.press_key)
         elif kind == "seekTo":
             await watcher.seek_to(max(0.0, float(message["position"])))
+
+    async def preview_image(request):
+        if not authorized(request) or preview.frame is None:
+            raise web.HTTPNotFound()
+        return web.Response(body=preview.frame, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    async def handle_away_message(connection, message):
+        kind = message["type"]
+        if kind == "ping":
+            await connection.send_json({"type": "pong", "sent": message.get("sent")})
+        elif kind == "keepAwake":
+            await keep_awake.set_requested(connection, bool(message.get("enabled")))
+        elif kind == "preview":
+            if message.get("enabled"):
+                preview.subscribe(connection)
+                if preview.frame is not None:
+                    await connection.send_json({"type": "preview", "version": preview.version})
+            else:
+                preview.unsubscribe(connection)
 
     async def index(request):
         return web.FileResponse(INDEX_FILE, headers={"Cache-Control": "no-store"})
@@ -212,11 +242,15 @@ def build_app(controller, token):
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
+                elif message["type"] in ("ping", "keepAwake", "preview"):
+                    await handle_away_message(connection, message)
                 else:
                     handlers[message["type"]](message)
             except Exception:
                 log.exception("Could not handle %s", frame.data)
         watcher.unsubscribe(connection)
+        preview.unsubscribe(connection)
+        await keep_awake.release(connection)
         log.info("Remote disconnected")
         return connection
 
@@ -225,6 +259,7 @@ def build_app(controller, token):
     app.router.add_get("/remote.crt", certificate)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
+    app.router.add_get("/preview.jpg", preview_image)
     return app
 
 

@@ -62,3 +62,20 @@ Edge chevrons are arrow keys; Esc; Keyboard types on the Mac (Return from its ke
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
 
 `--port 9000` to change port, `--dry-run` to test without controlling the Mac.
+
+## Away from home (Tailscale)
+
+Install [Tailscale](https://tailscale.com) on the Mac and the iPhone, sign in with the same account, and open
+`https://<mac-tailscale-name>:8443/?token=…` (same token). Accept the certificate warning once. Nothing is opened on
+your router. Settings (•••) → **Away From Home**:
+
+- **Keep Mac Awake** (on by default): runs `caffeinate` while the remote is connected and for 30 minutes after, so the
+  Mac doesn't sleep while you're away. A MacBook with its lid closed still sleeps.
+- **Live Screen Preview** (off by default): a small picture of the Mac's screen in the touch area, about every 1.5 s.
+  Needs System Settings → Privacy & Security → **Screen Recording** → Python on the Mac. Uses noticeably more
+  mobile data (roughly 50–100 MB an hour).
+- **Trackpad on Slow Connections** (Pointer group, on by default): the delay to the Mac is shown next to "Connected";
+  above 160 ms round trip the remote switches to Trackpad once, or offers a Switch button if this is off.
+- If the Mac can't be reached for 3 seconds, a "Can't reach your Mac" screen shows what to check (Tailscale on the
+  iPhone, when the Mac was last heard from, whether the iPhone is online) and reconnects by itself.
+- Media Controls turns itself off when music starts on the iPhone.
