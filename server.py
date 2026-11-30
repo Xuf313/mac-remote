@@ -120,19 +120,11 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
-async def broadcast_preview(connections, version):
-    for connection in list(connections):
-        try:
-            await connection.send_json({"type": "preview", "version": version})
-        except Exception:
-            connections.discard(connection)
-
-
-def build_app(controller, token, deck):
+def build_app(controller, token, deck, preview_capture=None):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
-    preview = ScreenPreview(broadcast_preview)
+    preview = ScreenPreview(preview_capture)
     background_tasks = set()
     failed_attempts = FailedAttempts()
 
@@ -175,11 +167,6 @@ def build_app(controller, token, deck):
             raise web.HTTPNotFound()
         return web.Response(body=icon, content_type="image/png", headers={"Cache-Control": "max-age=86400"})
 
-    async def preview_image(request):
-        if not authorized(request) or preview.frame is None:
-            raise web.HTTPNotFound()
-        return web.Response(body=preview.frame, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
-
     async def handle_away_message(connection, message):
         kind = message["type"]
         if kind == "ping":
@@ -188,11 +175,11 @@ def build_app(controller, token, deck):
             await keep_awake.set_requested(connection, bool(message.get("enabled")))
         elif kind == "preview":
             if message.get("enabled"):
-                preview.subscribe(connection)
-                if preview.frame is not None:
-                    await connection.send_json({"type": "preview", "version": preview.version})
+                preview.subscribe(connection, message.get("width"))
             else:
                 preview.unsubscribe(connection)
+        elif kind == "previewReady":
+            preview.request(connection, message.get("width"))
 
     async def handle_deck(connection, message):
         try:
@@ -258,7 +245,7 @@ def build_app(controller, token, deck):
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
-                elif message["type"] in ("ping", "keepAwake", "preview"):
+                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady"):
                     await handle_away_message(connection, message)
                 else:
                     handlers[message["type"]](message)
@@ -278,7 +265,6 @@ def build_app(controller, token, deck):
     app.router.add_get("/remote.crt", certificate)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
-    app.router.add_get("/preview.jpg", preview_image)
     app.router.add_get("/app-icon", app_icon)
     return app
 
@@ -361,7 +347,7 @@ def main():
 
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-    app = build_app(controller, token, deck)
+    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None)
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,

@@ -104,9 +104,9 @@ your router. Settings (•••) → **Away From Home**:
 
 - **Keep Mac Awake** (on by default): runs `caffeinate` while the remote is connected and for 30 minutes after, so the
   Mac doesn't sleep while you're away. A MacBook with its lid closed still sleeps.
-- **Live Screen Preview** (off by default): a small picture of the Mac's screen in the touch area, about every 1.5 s.
-  Needs System Settings → Privacy & Security → **Screen Recording** → Python on the Mac. Uses noticeably more
-  mobile data (roughly 50–100 MB an hour).
+- **Live Screen Preview** (off by default): the Mac's screen in the touch area, with the pointer as a blue dot. Updates
+  several times a second on Wi-Fi; smaller and slower on slow connections. Needs System Settings → Privacy & Security →
+  **Screen Recording** → Mac Remote. Only changed frames are sent, but it can use a lot of mobile data.
 - **Trackpad on Slow Connections** (Pointer group, on by default): the delay to the Mac is shown next to "Connected";
   above 160 ms round trip the remote switches to Trackpad once, or offers a Switch button if this is off.
 - If the Mac can't be reached for 3 seconds, a "Can't reach your Mac" screen shows what to check (Tailscale on the

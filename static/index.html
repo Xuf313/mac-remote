@@ -206,11 +206,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 
 .latency { font-variant-numeric: tabular-nums; white-space: pre; }
 .latency.slow { color: #ff9f0a; }
-.preview { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
-.preview::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .2), rgba(0, 0, 0, .55)); }
-.surface.has-preview .preview.loaded { opacity: .5; }
+.preview { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; opacity: 0; transition: opacity .3s; pointer-events: none; container-type: size; }
+.preview-frame { position: relative; aspect-ratio: var(--screen-ratio, 1.6); width: min(100cqw, calc(100cqh * var(--screen-ratio, 1.6))); }
+.preview-frame img { display: block; width: 100%; height: 100%; }
+.preview-cursor { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 4px rgba(0, 0, 0, .4); display: none; }
+.surface.has-preview .preview.loaded { opacity: 1; }
+.surface.preview-showing .touch-title, .surface.preview-showing .touch-hint { opacity: 0; }
 .preview-badge { position: absolute; left: 14px; top: 12px; z-index: 2; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #fff; display: none; }
 .surface.has-preview .preview-badge { display: block; }
+.surface.preview-showing .preview-badge { display: none; }
 .surface.has-preview .touch-title, .surface.has-preview .touch-hint { text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
 .touch-area { z-index: 1; }
 .banner { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border-radius: 14px; background: color-mix(in srgb, #ff9f0a 16%, var(--background)); font-size: 13px; line-height: 1.3; }
@@ -309,7 +313,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 <div class="banner" id="slow-banner" hidden><div><b id="slow-banner-title">Slow connection</b><span>Trackpad works better at this delay.</span></div><button id="slow-banner-switch">Switch</button></div>
 
 <div class="surface" id="surface">
-  <div class="preview" id="preview"></div>
+  <div class="preview" id="preview"><div class="preview-frame" id="preview-frame"><img id="preview-image" alt=""><span class="preview-cursor" id="preview-cursor"></span></div></div>
   <span class="preview-badge">Live screen</span>
   <button class="edge up" data-key="up" data-repeat aria-label="Up"><svg class="glyph"><use href="#g-chevron"/></svg></button>
   <button class="edge right" data-key="right" data-repeat aria-label="Right"><svg class="glyph"><use href="#g-chevron"/></svg></button>
@@ -401,7 +405,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
     <div class="row"><span class="text">Keep Mac Awake</span><button class="switch" id="keep-awake-switch" role="switch" aria-checked="true" aria-label="Keep Mac awake"></button></div>
     <div class="row"><span class="text">Live Screen Preview</span><button class="switch" id="preview-switch" role="switch" aria-checked="false" aria-label="Live screen preview"></button></div>
   </div>
-  <p class="footer">Keep Mac Awake stops the Mac sleeping while the remote is connected and for 30 minutes after. Live Screen Preview shows a small picture of the Mac's screen in the touch area; it uses more mobile data and needs Screen Recording permission for Python on the Mac.</p>
+  <p class="footer">Keep Mac Awake stops the Mac sleeping while the remote is connected and for 30 minutes after. Live Screen Preview shows the Mac's screen in the touch area, with the pointer as a blue dot. It uses more data (less on slow connections) and needs Screen Recording permission for Mac Remote on the Mac.</p>
   <div id="now-playing-group">
     <p class="group-title">Lock Screen &amp; Dynamic Island</p>
     <div class="group">
@@ -560,24 +564,32 @@ function haptic() {
 function connect() {
   if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) return;
   socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
+  socket.binaryType = "arraybuffer";
   socket.onopen = () => {
     setStatus(true);
     lastHeardTime = Date.now();
     lastPongTime = Date.now();
     hideOffline();
     socket.send(JSON.stringify({ type: "keepAwake", enabled: keepAwakeEnabled }));
-    socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled }));
+    socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled, width: previewWidth() }));
     startPinging();
     if (nowPlayingEnabled) socket.send(JSON.stringify({ type: "nowPlaying", enabled: true }));
     queuedMessages.splice(0).forEach(message => socket.send(JSON.stringify(message)));
   };
   socket.onmessage = event => {
+    if (event.data instanceof ArrayBuffer) {
+      lastHeardTime = Date.now();
+      showPreviewFrame(event.data);
+      return;
+    }
     try {
       const message = JSON.parse(event.data);
       lastHeardTime = Date.now();
-      if (message.type === "screen" && message.width > 0) screenWidth = message.width;
+      if (message.type === "screen" && message.width > 0) {
+        screenWidth = message.width;
+        if (message.height > 0) previewLayer.style.setProperty("--screen-ratio", String(message.width / message.height));
+      }
       if (message.type === "pong") recordRoundTrip(message.sent);
-      if (message.type === "preview") loadPreview(message.version);
       if (message.type === "apps") renderAppList(message.names);
       if (message.type === "frontApp") renderQuitChoices(message.app);
       if (message.type === "findResults") renderFindResults(message.id, message.results);
@@ -895,6 +907,11 @@ const OFFLINE_DELAY_MS = 3000;
 const latencyText = document.getElementById("latency-text");
 const slowBanner = document.getElementById("slow-banner");
 const previewLayer = document.getElementById("preview");
+const previewCursor = document.getElementById("preview-cursor");
+const PREVIEW_SLOW_ROUND_TRIP_MS = 80;
+const PREVIEW_FAST_WIDTH = 1600;
+const PREVIEW_SLOW_WIDTH = 720;
+const PREVIEW_SLOW_DELAY_MS = 600;
 const offlineScreen = document.getElementById("offline");
 
 function showNotice(message) {
@@ -974,24 +991,63 @@ document.getElementById("slow-banner-switch").addEventListener("click", () => {
   setMode("trackpad");
 });
 
-function loadPreview(version) {
-  if (!previewEnabled) return;
-  const image = new Image();
-  const address = `/preview.jpg?token=${encodeURIComponent(token)}&v=${version}`;
-  image.onload = () => {
-    previewLayer.style.backgroundImage = `url("${address}")`;
+function previewWidth() {
+  const limit = roundTripMilliseconds !== null && roundTripMilliseconds > PREVIEW_SLOW_ROUND_TRIP_MS ? PREVIEW_SLOW_WIDTH : PREVIEW_FAST_WIDTH;
+  return Math.round(Math.min(limit, surface.clientWidth * (window.devicePixelRatio || 1)));
+}
+
+function requestNextPreviewFrame() {
+  const slow = roundTripMilliseconds !== null && roundTripMilliseconds > PREVIEW_SLOW_ROUND_TRIP_MS;
+  setTimeout(() => {
+    if (previewEnabled && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "previewReady", width: previewWidth() }));
+  }, slow ? PREVIEW_SLOW_DELAY_MS : 0);
+}
+
+function showPreviewFrame(buffer) {
+  if (!previewEnabled || buffer.byteLength < 8) return;
+  const header = new DataView(buffer, 0, 8);
+  const cursorX = header.getFloat32(0, true);
+  const cursorY = header.getFloat32(4, true);
+  const cursorVisible = cursorX >= 0 && cursorX <= 1 && cursorY >= 0 && cursorY <= 1;
+  previewCursor.style.display = cursorVisible ? "block" : "none";
+  if (cursorVisible) {
+    previewCursor.style.left = `${cursorX * 100}%`;
+    previewCursor.style.top = `${cursorY * 100}%`;
+  }
+  if (buffer.byteLength === 8) {
+    requestNextPreviewFrame();
+    return;
+  }
+  const address = URL.createObjectURL(new Blob([buffer.slice(8)], { type: "image/jpeg" }));
+  const nextImage = new Image();
+  nextImage.alt = "";
+  nextImage.src = address;
+  nextImage.decode().catch(() => {}).then(() => {
+    if (!previewEnabled) {
+      URL.revokeObjectURL(address);
+      return;
+    }
+    const currentImage = document.getElementById("preview-image");
+    nextImage.id = "preview-image";
+    currentImage.replaceWith(nextImage);
+    if (currentImage.src.startsWith("blob:")) URL.revokeObjectURL(currentImage.src);
     previewLayer.classList.add("loaded");
-  };
-  image.src = address;
+    surface.classList.add("preview-showing");
+    requestNextPreviewFrame();
+  });
 }
 
 function applyPreviewSetting() {
   surface.classList.toggle("has-preview", previewEnabled);
   if (!previewEnabled) {
     previewLayer.classList.remove("loaded");
-    previewLayer.style.backgroundImage = "";
+    surface.classList.remove("preview-showing");
+    previewCursor.style.display = "none";
+    const currentImage = document.getElementById("preview-image");
+    if (currentImage.src.startsWith("blob:")) URL.revokeObjectURL(currentImage.src);
+    currentImage.removeAttribute("src");
   }
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled }));
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "preview", enabled: previewEnabled, width: previewWidth() }));
 }
 
 function isTailscaleAddress(hostname) {
