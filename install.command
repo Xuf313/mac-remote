@@ -59,7 +59,22 @@ cat > "$AGENT_PLIST" <<PLIST
 PLIST
 
 launchctl bootout "$USER_DOMAIN/$LABEL" 2>/dev/null || true
-launchctl bootstrap "$USER_DOMAIN" "$AGENT_PLIST"
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  launchctl print "$USER_DOMAIN/$LABEL" >/dev/null 2>&1 || break
+  sleep 0.5
+done
+SERVICE_STARTED=no
+for attempt in 1 2 3 4 5; do
+  if launchctl bootstrap "$USER_DOMAIN" "$AGENT_PLIST" 2>/dev/null; then
+    SERVICE_STARTED=yes
+    break
+  fi
+  sleep 1
+done
+if [ "$SERVICE_STARTED" = no ] && ! launchctl print "$USER_DOMAIN/$LABEL" >/dev/null 2>&1; then
+  echo "Could not start the Mac Remote service. Run install.command again, or see $LOG_FILE"
+  exit 1
+fi
 
 .venv/bin/python3 server.py --print-url
 open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"

@@ -9,6 +9,7 @@ import secrets
 import socket
 import ssl
 import subprocess
+import sys
 from pathlib import Path
 
 from aiohttp import WSMsgType, web
@@ -228,6 +229,8 @@ def build_app(controller, token):
 
 
 def print_qr(url):
+    if not sys.stdout.isatty():
+        return
     try:
         import qrcode
     except ImportError:
