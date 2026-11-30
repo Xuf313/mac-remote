@@ -1022,7 +1022,8 @@ function renderOffline() {
   if (navigator.onLine === false) setCheck("check-online", "bad", "This iPhone is offline", "Check mobile data or Wi-Fi");
   else setCheck("check-online", "good", "This iPhone is online", "Mobile data or Wi-Fi is working");
   const heard = lastHeardTime ? `Last heard from your Mac ${describeElapsed(Date.now() - lastHeardTime)}` : "Your Mac hasn't answered yet";
-  if (keepAwakeEnabled) setCheck("check-awake", "good", heard, "Keep Mac Awake is on");
+  if (!lastHeardTime) setCheck("check-awake", "unknown", heard, "After a reinstall, open the new link from show-link.command");
+  else if (keepAwakeEnabled) setCheck("check-awake", "good", heard, "Keep Mac Awake is on");
   else setCheck("check-awake", "unknown", heard, "If it's asleep, turn on Keep Mac Awake next time");
   document.getElementById("check-link-detail").textContent = location.host;
 }
