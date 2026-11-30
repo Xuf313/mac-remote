@@ -428,12 +428,16 @@ class NowPlayingWatcher:
 
     async def snapshot(self):
         self.refresh_requested = asyncio.Event()
+        if not self.system.available():
+            missing = [str(path) for path in (ADAPTER_SCRIPT, ADAPTER_FRAMEWORK) if not path.exists()]
+            log.info("Now Playing helper: not installed (missing %s). Run install.command.", ", ".join(missing))
         self.system.start()
         if self.system.stream_task:
-            for _ in range(30):
+            for _ in range(50):
                 if self.system.healthy:
                     break
                 await asyncio.sleep(0.1)
+            log.info("Now Playing helper: %s", "working" if self.system.healthy else "installed but gave no answer in 5 seconds")
             await asyncio.sleep(0.3)
         info = await self.read()
         self.system.stop()
