@@ -40,6 +40,11 @@ If aim and cursor drift apart, point at the middle of the screen and press **Cen
 | Scroll | Swipe | Two-finger drag |
 | Drag | Hold the move key while aiming | Hold the move key while dragging a finger |
 
+**Dynamic Island / Lock Screen:** Settings (•••) → Media Controls. The remote then shows up as "Mac Remote" in
+Now Playing, and its play/pause, next and previous buttons control the Mac even with the iPhone locked.
+It plays a silent audio track to do this, so it stops music playing on the iPhone. (A true Live Activity
+needs a native app built in Xcode.)
+
 Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
 

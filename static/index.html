@@ -115,7 +115,7 @@ body.trackpad #lock-button { visibility: hidden; }
 .volume hr { margin: 0 14px; border: 0; height: .5px; background: var(--separator); }
 
 .scrim { position: fixed; inset: 0; z-index: 20; background: var(--sheet-scrim); opacity: 0; pointer-events: none; transition: opacity .3s; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); border-radius: 12px 12px 0 0; background: var(--grouped-background); transform: translateY(105%); transition: transform .4s cubic-bezier(.32, .72, 0, 1); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); border-radius: 12px 12px 0 0; background: var(--grouped-background); transform: translateY(105%); transition: transform .4s cubic-bezier(.32, .72, 0, 1); }
 body.sheet-open .scrim { opacity: 1; pointer-events: auto; }
 body.sheet-open .sheet { transform: none; }
 .grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--tertiary-label); margin: 6px auto 0; }
@@ -254,6 +254,13 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
     <div class="row"><span class="text">Natural Scrolling</span><button class="switch" id="natural-switch" role="switch" aria-checked="true" aria-label="Natural scrolling"></button></div>
   </div>
   <p class="footer">Point works like a presentation pointer: the cursor goes where the top of the iPhone points. If your aim and the cursor drift apart, press Center while pointing at the middle of the screen.</p>
+  <div id="now-playing-group">
+    <p class="group-title">Lock Screen &amp; Dynamic Island</p>
+    <div class="group">
+      <div class="row"><span class="text">Media Controls</span><button class="switch" id="now-playing-switch" role="switch" aria-checked="false" aria-label="Media controls in Dynamic Island and Lock Screen"></button></div>
+    </div>
+    <p class="footer">Play/pause, next and previous for the Mac appear in the Dynamic Island and on the Lock Screen. Uses a silent audio track, so it stops music playing on the iPhone.</p>
+  </div>
 </section>
 
 <input id="keyboard-input" class="offscreen" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -327,6 +334,10 @@ class OneEuroFilter {
 }
 
 let socket = null;
+const queuedMessages = [];
+let nowPlayingEnabled = readStored("nowPlaying", 0) === 1;
+let nowPlayingAudio = null;
+let nowPlayingArtworkUrl = null;
 let screenWidth = 1512;
 let speedPercent = readStored("speedPercent", 50);
 let naturalScrolling = readStored("naturalScrolling", 1) === 1;
@@ -369,8 +380,12 @@ function haptic() {
 }
 
 function connect() {
+  if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) return;
   socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
-  socket.onopen = () => setStatus(true);
+  socket.onopen = () => {
+    setStatus(true);
+    queuedMessages.splice(0).forEach(message => socket.send(JSON.stringify(message)));
+  };
   socket.onmessage = event => {
     try {
       const message = JSON.parse(event.data);
@@ -386,10 +401,16 @@ function connect() {
 function setStatus(connected) {
   deviceElement.classList.toggle("online", connected);
   statusText.textContent = connected ? "Connected" : "Connecting…";
+  updateNowPlayingMetadata();
 }
 
 function send(message) {
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  } else if (message.type === "media" || message.type === "key") {
+    queuedMessages.push(message);
+    connect();
+  }
 }
 
 function flushMovement() {
@@ -730,7 +751,10 @@ async function keepScreenAwake() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") keepScreenAwake();
+  if (document.visibilityState === "visible") {
+    keepScreenAwake();
+    connect();
+  }
 });
 
 function showStartError(text) {
@@ -754,6 +778,120 @@ document.getElementById("start-button").addEventListener("click", async () => {
   }
   startScreen.hidden = true;
   keepScreenAwake();
+  if (nowPlayingEnabled) startNowPlaying();
+});
+
+function silentAudioUrl() {
+  const sampleRate = 8000;
+  const sampleCount = sampleRate * 5;
+  const buffer = new ArrayBuffer(44 + sampleCount * 2);
+  const view = new DataView(buffer);
+  const writeText = (offset, value) => [...value].forEach((character, index) => view.setUint8(offset + index, character.charCodeAt(0)));
+  writeText(0, "RIFF");
+  view.setUint32(4, 36 + sampleCount * 2, true);
+  writeText(8, "WAVE");
+  writeText(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeText(36, "data");
+  view.setUint32(40, sampleCount * 2, true);
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+}
+
+function artworkUrl() {
+  if (nowPlayingArtworkUrl) return nowPlayingArtworkUrl;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const context = canvas.getContext("2d");
+  const gradient = context.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, "#3d9bff");
+  gradient.addColorStop(1, "#0066e0");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 512, 512);
+  context.strokeStyle = "#ffffff";
+  context.lineWidth = 22;
+  context.beginPath();
+  context.roundRect(176, 86, 160, 340, 52);
+  context.stroke();
+  context.beginPath();
+  context.arc(256, 186, 44, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "#ffffff";
+  [[220, 290], [292, 290], [220, 350], [292, 350]].forEach(([dotX, dotY]) => {
+    context.beginPath();
+    context.arc(dotX, dotY, 15, 0, Math.PI * 2);
+    context.fill();
+  });
+  nowPlayingArtworkUrl = canvas.toDataURL("image/png");
+  return nowPlayingArtworkUrl;
+}
+
+function updateNowPlayingMetadata() {
+  if (!nowPlayingAudio || !("mediaSession" in navigator)) return;
+  const connected = socket && socket.readyState === WebSocket.OPEN;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: "Mac Remote",
+    artist: connected ? "Controlling your Mac" : "Reconnecting to your Mac…",
+    artwork: [{ src: artworkUrl(), sizes: "512x512", type: "image/png" }],
+  });
+}
+
+function setNowPlayingState(playing) {
+  navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+  if (playing) nowPlayingAudio.play().catch(() => {});
+  else nowPlayingAudio.pause();
+}
+
+async function startNowPlaying() {
+  if (!("mediaSession" in navigator)) return false;
+  if (!nowPlayingAudio) {
+    nowPlayingAudio = new Audio(silentAudioUrl());
+    nowPlayingAudio.loop = true;
+    nowPlayingAudio.setAttribute("playsinline", "");
+  }
+  try {
+    await nowPlayingAudio.play();
+  } catch {
+    return false;
+  }
+  updateNowPlayingMetadata();
+  navigator.mediaSession.playbackState = "playing";
+  navigator.mediaSession.setActionHandler("play", () => {
+    send({ type: "media", name: "play_pause" });
+    setNowPlayingState(true);
+  });
+  navigator.mediaSession.setActionHandler("pause", () => {
+    send({ type: "media", name: "play_pause" });
+    setNowPlayingState(false);
+  });
+  navigator.mediaSession.setActionHandler("nexttrack", () => send({ type: "media", name: "next" }));
+  navigator.mediaSession.setActionHandler("previoustrack", () => send({ type: "media", name: "previous" }));
+  return true;
+}
+
+function stopNowPlaying() {
+  if (!nowPlayingAudio) return;
+  nowPlayingAudio.pause();
+  ["play", "pause", "nexttrack", "previoustrack"].forEach(action => navigator.mediaSession.setActionHandler(action, null));
+  navigator.mediaSession.metadata = null;
+  navigator.mediaSession.playbackState = "none";
+}
+
+const nowPlayingSwitch = document.getElementById("now-playing-switch");
+if (!("mediaSession" in navigator)) document.getElementById("now-playing-group").hidden = true;
+nowPlayingSwitch.setAttribute("aria-checked", String(nowPlayingEnabled));
+nowPlayingSwitch.addEventListener("click", async () => {
+  haptic();
+  nowPlayingEnabled = !nowPlayingEnabled;
+  if (nowPlayingEnabled && !(await startNowPlaying())) nowPlayingEnabled = false;
+  if (!nowPlayingEnabled) stopNowPlaying();
+  nowPlayingSwitch.setAttribute("aria-checked", String(nowPlayingEnabled));
+  writeStored("nowPlaying", nowPlayingEnabled ? 1 : 0);
 });
 
 setMode(mode);
