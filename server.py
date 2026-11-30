@@ -144,6 +144,7 @@ def build_dispatch(controller):
         "media": lambda message: controller.press_media_key(message["name"]),
         "text": lambda message: controller.type_text(str(message["value"])),
         "center": lambda message: controller.center(),
+        "shortcut": lambda message: controller.press_shortcut(message["name"]),
     }
 
 
@@ -254,8 +255,14 @@ def main():
     parser.add_argument("--port", type=int, default=8443)
     parser.add_argument("--dry-run", action="store_true", help="log input instead of controlling the Mac")
     parser.add_argument("--print-url", action="store_true", help="print the iPhone link and QR code, then exit")
+    parser.add_argument("--check-now-playing", action="store_true", help="print what is detected as playing, then exit")
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    if arguments.check_now_playing:
+        watcher = NowPlayingWatcher(ARTWORK_FILE, None)
+        print(json.dumps(asyncio.run(watcher.read()), indent=2, ensure_ascii=False))
+        return
 
     lan_ip = detect_lan_ip()
     token = load_token()

@@ -100,6 +100,11 @@ body.trackpad #lock-button { visibility: hidden; }
 .ripple { position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, var(--edge-highlight), transparent 70%); animation: ripple .5s ease-out forwards; pointer-events: none; }
 @keyframes ripple { from { scale: .3; opacity: 1; } to { scale: 1.8; opacity: 0; } }
 
+.browser-bar { display: flex; align-items: center; height: 46px; padding: 0 4px; border-radius: 23px; background: var(--key); }
+.browser-bar button { flex: 1; height: 38px; border-radius: 19px; display: grid; place-items: center; transition: background .12s; }
+.browser-bar button.pressed { background: var(--key-pressed); }
+.browser-bar svg.glyph { width: 22px; height: 22px; }
+.bar-divider { width: .5px; height: 22px; background: var(--separator); }
 .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 60px 60px; gap: 14px 0; justify-items: center; }
 .labelled { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .labelled small { font-size: 12px; color: var(--secondary-label); }
@@ -153,7 +158,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .primary-button:active { opacity: .8; }
 
 .offscreen { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
-@media (max-height: 640px) { body { gap: 10px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
+@media (max-height: 640px) { body { gap: 10px; } .browser-bar { height: 40px; } .browser-bar button { height: 34px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ripple { animation: none; } .sheet, .switch::after { transition: none; } }
 </style>
 </head>
@@ -176,6 +181,11 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <symbol id="g-ellipsis" viewBox="0 0 24 24"><circle class="solid" cx="6" cy="12" r="1.7"/><circle class="solid" cx="12" cy="12" r="1.7"/><circle class="solid" cx="18" cy="12" r="1.7"/></symbol>
   <symbol id="g-slow" viewBox="0 0 24 24"><path class="solid" d="M9 8.5v7.2l1.7-1.6 1.1 2.6 1.1-.5-1.1-2.5h2.4z"/></symbol>
   <symbol id="g-fast" viewBox="0 0 24 24"><path class="solid" d="M6 3.5v15.2l3.6-3.4 2.4 5.5 2.3-1-2.4-5.4h5z"/></symbol>
+  <symbol id="g-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5.5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="g-arrow-right" viewBox="0 0 24 24"><path d="M5 12h13.5M13 6l6 6-6 6"/></symbol>
+  <symbol id="g-tab-previous" viewBox="0 0 24 24"><rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20h10"/><path d="M15 7.6l-2.7 2.65L15 12.9"/></symbol>
+  <symbol id="g-tab-next" viewBox="0 0 24 24"><rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20h10"/><path d="M12.4 7.6l2.7 2.65-2.7 2.65"/></symbol>
+  <symbol id="g-windows" viewBox="0 0 24 24"><rect x="3" y="8" width="14" height="11.5" rx="2"/><path d="M3 11.5h14M7 8V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-2"/></symbol>
   <symbol id="g-remote" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.6"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></symbol>
   <symbol id="g-hand" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0v3.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.3 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></symbol>
   <symbol id="g-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="solid" d="M10 8.6v6.8a.5.5 0 0 0 .77.42l5.2-3.4a.5.5 0 0 0 0-.84l-5.2-3.4A.5.5 0 0 0 10 8.6z"/></symbol>
@@ -218,8 +228,18 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   </div>
 </div>
 
+<div class="browser-bar" role="group" aria-label="Browser and windows">
+  <button data-shortcut="browser_back" aria-label="Go back"><svg class="glyph"><use href="#g-arrow-left"/></svg></button>
+  <button data-shortcut="browser_forward" aria-label="Go forward"><svg class="glyph"><use href="#g-arrow-right"/></svg></button>
+  <span class="bar-divider"></span>
+  <button data-shortcut="previous_tab" aria-label="Previous tab"><svg class="glyph"><use href="#g-tab-previous"/></svg></button>
+  <button data-shortcut="next_tab" aria-label="Next tab"><svg class="glyph"><use href="#g-tab-next"/></svg></button>
+  <span class="bar-divider"></span>
+  <button data-shortcut="next_window" aria-label="Next window"><svg class="glyph"><use href="#g-windows"/></svg></button>
+</div>
+
 <div class="keys">
-  <button class="labelled" data-key="escape"><span class="key"><svg class="glyph"><use href="#g-back"/></svg></span><small>Back</small></button>
+  <button class="labelled" data-key="escape"><span class="key"><svg class="glyph"><use href="#g-back"/></svg></span><small>Esc</small></button>
   <button class="labelled" id="center-button"><span class="key"><svg class="glyph"><use href="#g-center"/></svg></span><small>Center</small></button>
   <button class="labelled" id="keyboard-button"><span class="key"><svg class="glyph"><use href="#g-keyboard"/></svg></span><small>Keyboard</small></button>
   <button class="labelled" data-key="enter"><span class="key"><svg class="glyph"><use href="#g-return"/></svg></span><small>Return</small></button>
@@ -414,7 +434,7 @@ function setStatus(connected) {
 function send(message) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
-  } else if (["media", "key", "seek", "seekTo"].includes(message.type)) {
+  } else if (["media", "key", "shortcut", "seek", "seekTo"].includes(message.type)) {
     queuedMessages.push(message);
     connect();
   }
@@ -658,6 +678,10 @@ function bindAction(element, action) {
 
 document.querySelectorAll("[data-key]").forEach(element => {
   bindAction(element, () => send({ type: "key", name: element.dataset.key }));
+});
+
+document.querySelectorAll("[data-shortcut]").forEach(element => {
+  bindPress(element, () => send({ type: "shortcut", name: element.dataset.shortcut }));
 });
 
 document.querySelectorAll("[data-media]").forEach(element => {

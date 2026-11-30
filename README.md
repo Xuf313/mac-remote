@@ -53,9 +53,14 @@ the Mac, even with the iPhone locked. It plays a silent audio track to do this, 
   Chrome/Brave/Edge: View → Developer → **Allow JavaScript from Apple Events**.
   Dia: double-click **make-dia-launcher.command** once, then open Dia with the "Dia (Remote)" app it creates
   (Dia only allows this when started with `--enable-applescript-javascript`).
+- Sites whose player is embedded from another site (many anime/streaming mirrors) show the page title and preview
+  image only; their progress can't be read.
+- Check detection: `.venv/bin/python3 server.py --check-now-playing`, or see "Now playing:" lines in
+  `~/Library/Logs/mac-remote.log` (errors from macOS permissions are logged there too).
 - Netflix: skipping always uses the arrow keys (Netflix breaks if a script changes the position).
 
-Edge chevrons are arrow keys; Back = Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
+Bar under the touch area: page back / forward (⌘[ ⌘]), previous / next tab (⌃⇧⇥ ⌃⇥), next window (⌘`).
+Edge chevrons are arrow keys; Esc; Return; Keyboard types on the Mac; media and volume keys at the bottom.
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
 
 `--port 9000` to change port, `--dry-run` to test without controlling the Mac.

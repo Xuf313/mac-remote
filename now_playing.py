@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import hashlib
 import json
 import math
@@ -87,15 +88,20 @@ PICK_MEDIA_JAVASCRIPT = (
     " (second.videoWidth || 0) * (second.videoHeight || 0) - (first.videoWidth || 0) * (first.videoHeight || 0))[0]; };"
 )
 MEDIA_STATE_JAVASCRIPT = (
-    "(() => { " + PICK_MEDIA_JAVASCRIPT + " const media = pickMedia(); if (!media) return 'none';"
+    "(() => { " + PICK_MEDIA_JAVASCRIPT +
     " const metadata = navigator.mediaSession && navigator.mediaSession.metadata;"
     " const images = metadata && metadata.artwork ? [...metadata.artwork] : [];"
     " const largest = images.sort((first, second) => parseInt(second.sizes || '0') - parseInt(first.sizes || '0'))[0];"
-    " const openGraphImage = document.querySelector('meta[property=\"og:image\"]');"
+    " const openGraphImage = [...document.querySelectorAll('meta')].find(meta => meta.getAttribute('property') === 'og:image');"
     " let artwork = largest ? largest.src : '';"
     " if (!artwork && openGraphImage) { try { artwork = new URL(openGraphImage.content, location.href).href; } catch (error) {} }"
-    " return JSON.stringify({ title: (metadata && metadata.title) || '', artist: (metadata && metadata.artist) || '',"
-    " artwork, position: media.currentTime, duration: media.duration, paused: media.paused }); })()"
+    " const title = (metadata && metadata.title) || ''; const artist = (metadata && metadata.artist) || '';"
+    " const media = pickMedia();"
+    " if (!media) { const player = [...document.querySelectorAll('iframe')].find(frame => {"
+    " const box = frame.getBoundingClientRect(); return box.width >= 320 && box.height >= 180; });"
+    " if (!player) return 'none';"
+    " return JSON.stringify({ title, artist, artwork, position: null, duration: null, paused: false, embedded: true }); }"
+    " return JSON.stringify({ title, artist, artwork, position: media.currentTime, duration: media.duration, paused: media.paused }); })()"
 )
 MEDIA_SEEK_JAVASCRIPT = (
     "(() => { if (location.hostname.endsWith('netflix.com')) return ''; " + PICK_MEDIA_JAVASCRIPT +
@@ -103,19 +109,34 @@ MEDIA_SEEK_JAVASCRIPT = (
 )
 
 
+log = logging.getLogger("remote")
+reported_errors = set()
+
+
+def report_error(message):
+    if message and message not in reported_errors and len(reported_errors) < 200:
+        reported_errors.add(message)
+        log.warning("Now playing: %s", message)
+
+
 async def run_command(*arguments):
     try:
         process = await asyncio.create_subprocess_exec(
-            *arguments, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+            *arguments, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
-    except OSError:
+    except OSError as error:
+        report_error(f"cannot run {arguments[0]}: {error}")
         return ""
     try:
-        output, _ = await asyncio.wait_for(process.communicate(), SCRIPT_TIMEOUT_SECONDS)
+        output, errors = await asyncio.wait_for(process.communicate(), SCRIPT_TIMEOUT_SECONDS)
     except asyncio.TimeoutError:
         process.kill()
+        report_error(f"{arguments[0]} timed out")
         return ""
-    return output.decode("utf-8", "replace").strip() if process.returncode == 0 else ""
+    if process.returncode != 0:
+        report_error(errors.decode("utf-8", "replace").strip())
+        return ""
+    return output.decode("utf-8", "replace").strip()
 
 
 async def run_applescript(script):
@@ -171,6 +192,14 @@ def clean_title(title, site):
     return title or site
 
 
+def summarize(info):
+    if not info:
+        return "nothing detected"
+    progress = "no progress" if info.get("duration") is None else "with progress"
+    artwork = "artwork" if info.get("artwork") else "no artwork"
+    return f"{info['title']} ({info['subtitle']}, {artwork}, {progress})"
+
+
 def media_seek_javascript(target_expression):
     return MEDIA_SEEK_JAVASCRIPT.replace("{target}", target_expression)
 
@@ -211,6 +240,8 @@ class NowPlayingWatcher:
             except Exception:
                 info = None
             if info != self.current:
+                if summarize(info) != summarize(self.current):
+                    log.info("Now playing: %s", summarize(info))
                 self.current = info
                 await self.broadcast(self.subscribers, info)
             self.refresh_requested.clear()

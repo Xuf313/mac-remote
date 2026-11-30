@@ -22,6 +22,20 @@ MEDIA_KEYS = {
     "previous": 18,
 }
 
+SHORTCUTS = {
+    "browser_back": (33, ("command",)),
+    "browser_forward": (30, ("command",)),
+    "previous_tab": (48, ("control", "shift")),
+    "next_tab": (48, ("control",)),
+    "next_window": (50, ("command",)),
+}
+
+MODIFIER_FLAGS = {
+    "command": Quartz.kCGEventFlagMaskCommand,
+    "shift": Quartz.kCGEventFlagMaskShift,
+    "control": Quartz.kCGEventFlagMaskControl,
+}
+
 MOUSE_BUTTONS = {
     "left": (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp, Quartz.kCGMouseButtonLeft),
     "right": (Quartz.kCGEventRightMouseDown, Quartz.kCGEventRightMouseUp, Quartz.kCGMouseButtonRight),
@@ -121,6 +135,16 @@ class MacInput:
         key_code = KEY_CODES[name]
         for pressed in (True, False):
             post(Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed))
+
+    def press_shortcut(self, name):
+        key_code, modifiers = SHORTCUTS[name]
+        flags = 0
+        for modifier in modifiers:
+            flags |= MODIFIER_FLAGS[modifier]
+        for pressed in (True, False):
+            event = Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed)
+            Quartz.CGEventSetFlags(event, flags)
+            post(event)
 
     def type_text(self, text):
         for character in text:
