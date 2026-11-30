@@ -82,7 +82,7 @@ if command -v clang >/dev/null && command -v codesign >/dev/null; then
     clang -O2 -o "$APP_EXECUTABLE" launcher/launcher.c
     if clang -O2 -fobjc-arc -o "$APP_BUNDLE/Contents/MacOS/screen-stream" launcher/screen-stream.m \
       -framework Foundation -framework ScreenCaptureKit -framework VideoToolbox \
-      -framework CoreMedia -framework CoreVideo -framework CoreGraphics 2>/dev/null; then
+      -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework QuartzCore 2>/dev/null; then
       codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER.screen-stream" "$APP_BUNDLE/Contents/MacOS/screen-stream" >/dev/null 2>&1 || true
     else
       say "Could not build the video helper (needs macOS 12.3+). Live Screen Preview will use pictures instead."

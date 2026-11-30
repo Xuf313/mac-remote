@@ -16,7 +16,17 @@ PREVIEW_MAX_WIDTH_PIXELS = 1600
 PREVIEW_DEFAULT_WIDTH_PIXELS = 1000
 PREVIEW_JPEG_QUALITY = 0.6
 STREAM_FRAME_RATE = 60
-STREAM_BIT_RATE = 8_000_000
+STREAM_QUALITY_LEVELS = [(8_000_000, 60), (5_000_000, 60), (3_500_000, 45), (2_500_000, 30), (1_500_000, 30), (900_000, 24)]
+STREAM_START_LEVEL = 1
+STREAM_STEP_DOWN_SECONDS = 0.6
+STREAM_STEP_UP_CALM_SECONDS = 4.0
+STREAM_STEP_UP_SECONDS = 2.0
+STREAM_SLOW_ACK_SECONDS = 0.25
+STREAM_CALM_ACK_SECONDS = 0.12
+STREAM_BUSY_FRAMES = 4
+STREAM_CALM_FRAMES = 2
+STREAM_DROP_FRAMES = 10
+STREAM_DROP_BYTES = 600_000
 STREAM_MAX_WIDTH_PIXELS = 1600
 STREAM_KEYFRAME_COOLDOWN_SECONDS = 0.3
 PICTURE_KIND = b"\x01"
@@ -207,9 +217,12 @@ class ScreenStream:
         self.fallback = fallback
         self.viewers = {}
         self.process = None
-        self.reader_task = None
         self.failed = False
         self.last_keyframe_request = 0.0
+        self.sequence = 0
+        self.level = STREAM_START_LEVEL
+        self.last_level_change = 0.0
+        self.last_congestion = 0.0
 
     def available(self):
         return not self.failed and self.helper_path is not None and Path(self.helper_path).exists()
@@ -225,30 +238,74 @@ class ScreenStream:
         if self.viewers.pop(connection, None) is not None and not self.viewers:
             self.stop()
 
-    def request_keyframe(self, connection=None, force=False):
-        if connection is not None and connection in self.viewers:
-            self.viewers[connection].needs_keyframe = True
+    def command(self, text):
         if self.process is None or self.process.stdin is None:
             return
-        if not force and time.monotonic() - self.last_keyframe_request < STREAM_KEYFRAME_COOLDOWN_SECONDS:
-            return
-        self.last_keyframe_request = time.monotonic()
         try:
-            self.process.stdin.write(b"k\n")
+            self.process.stdin.write(text.encode() + b"\n")
         except (OSError, RuntimeError):
             pass
 
+    def request_keyframe(self, connection=None, force=False):
+        viewer = self.viewers.get(connection) if connection is not None else None
+        if viewer is not None:
+            viewer.needs_keyframe = True
+            viewer.blocked = False
+            viewer.in_flight.clear()
+        if not force and time.monotonic() - self.last_keyframe_request < STREAM_KEYFRAME_COOLDOWN_SECONDS:
+            return
+        self.last_keyframe_request = time.monotonic()
+        self.command("k")
+
+    def acknowledge(self, connection, sequence):
+        viewer = self.viewers.get(connection)
+        if viewer is None or not isinstance(sequence, int):
+            return
+        sent_time = viewer.in_flight.get(sequence, (None, 0))[0]
+        for pending in [pending for pending in viewer.in_flight if pending <= sequence]:
+            del viewer.in_flight[pending]
+        now = time.monotonic()
+        delay = now - sent_time if sent_time is not None else 0.0
+        if delay > STREAM_SLOW_ACK_SECONDS or len(viewer.in_flight) > STREAM_BUSY_FRAMES:
+            self.congested()
+        elif delay < STREAM_CALM_ACK_SECONDS and len(viewer.in_flight) <= STREAM_CALM_FRAMES:
+            self.maybe_raise_quality()
+        if viewer.blocked and not viewer.in_flight:
+            viewer.blocked = False
+            self.request_keyframe(force=True)
+
+    def congested(self):
+        now = time.monotonic()
+        self.last_congestion = now
+        if self.level < len(STREAM_QUALITY_LEVELS) - 1 and now - self.last_level_change > STREAM_STEP_DOWN_SECONDS:
+            self.set_level(self.level + 1)
+
+    def maybe_raise_quality(self):
+        now = time.monotonic()
+        if self.level > 0 and now - self.last_congestion > STREAM_STEP_UP_CALM_SECONDS and now - self.last_level_change > STREAM_STEP_UP_SECONDS:
+            self.set_level(self.level - 1)
+
+    def set_level(self, level):
+        self.level = level
+        self.last_level_change = time.monotonic()
+        bit_rate, frame_rate = STREAM_QUALITY_LEVELS[level]
+        self.command(f"b{bit_rate}")
+        self.command(f"r{frame_rate}")
+        log.info("Screen streaming quality: %.1f Mbit/s, %d fps", bit_rate / 1e6, frame_rate)
+
     async def start(self, width):
+        bit_rate, frame_rate = STREAM_QUALITY_LEVELS[self.level]
         try:
             self.process = await asyncio.create_subprocess_exec(
-                str(self.helper_path), str(min(width, STREAM_MAX_WIDTH_PIXELS)), str(STREAM_FRAME_RATE), str(STREAM_BIT_RATE),
+                str(self.helper_path), str(min(width, STREAM_MAX_WIDTH_PIXELS)), str(STREAM_FRAME_RATE), str(bit_rate),
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
         except OSError as error:
             log.warning("Screen streaming unavailable: %s", error)
             await self.give_up()
             return
-        self.reader_task = asyncio.create_task(self.read_chunks(self.process))
+        self.command(f"r{frame_rate}")
+        asyncio.create_task(self.read_chunks(self.process))
         asyncio.create_task(self.read_messages(self.process))
 
     async def read_messages(self, process):
@@ -265,7 +322,7 @@ class ScreenStream:
                 header = await process.stdout.readexactly(4)
                 body = await process.stdout.readexactly(struct.unpack(">I", header)[0])
                 chunks_sent += 1
-                self.deliver(body[:1] == b"\x01", VIDEO_KIND + body)
+                self.deliver(body[:1] == b"\x01", body)
         except asyncio.IncompleteReadError:
             pass
         await process.wait()
@@ -277,20 +334,30 @@ class ScreenStream:
             if chunks_sent == 0:
                 await self.give_up()
             else:
+                for viewer in self.viewers.values():
+                    viewer.needs_keyframe, viewer.blocked = True, False
+                    viewer.in_flight.clear()
                 await self.start(max(viewer.width for viewer in self.viewers.values()))
 
-    def deliver(self, key_frame, payload):
+    def deliver(self, key_frame, body):
+        self.sequence += 1
+        payload = VIDEO_KIND + struct.pack(">I", self.sequence) + body
+        now = time.monotonic()
         for connection, viewer in list(self.viewers.items()):
-            if viewer.needs_keyframe and not key_frame:
+            if viewer.blocked or (viewer.needs_keyframe and not key_frame):
                 continue
-            if viewer.sending is not None and not viewer.sending.done():
+            if len(viewer.in_flight) >= STREAM_DROP_FRAMES or sum(size for _, size in viewer.in_flight.values()) >= STREAM_DROP_BYTES:
+                viewer.blocked = True
                 viewer.needs_keyframe = True
-                self.request_keyframe()
+                self.congested()
                 continue
             viewer.needs_keyframe = False
-            viewer.sending = asyncio.create_task(self.send(connection, payload))
+            viewer.in_flight[self.sequence] = (now, len(payload))
+            viewer.sending = asyncio.create_task(self.send(connection, payload, viewer.sending))
 
-    async def send(self, connection, payload):
+    async def send(self, connection, payload, previous):
+        if previous is not None:
+            await asyncio.gather(previous, return_exceptions=True)
         try:
             await connection.send_bytes(payload)
         except Exception:
@@ -320,8 +387,9 @@ class StreamViewer:
     def __init__(self, width):
         self.width = clamp_width(width)
         self.needs_keyframe = True
+        self.blocked = False
+        self.in_flight = {}
         self.sending = None
-
 
 SCREEN_RECORDING_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
 

@@ -195,6 +195,8 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
             preview.request(connection, message.get("width"))
         elif kind == "previewKeyframe":
             stream.request_keyframe(connection)
+        elif kind == "videoAck":
+            stream.acknowledge(connection, message.get("sequence"))
 
     async def handle_deck(connection, message):
         try:
@@ -260,7 +262,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
-                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe"):
+                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe", "videoAck"):
                     await handle_away_message(connection, message)
                 else:
                     handlers[message["type"]](message)

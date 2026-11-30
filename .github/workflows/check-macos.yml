@@ -15,7 +15,7 @@ jobs:
           clang -O2 -Wall -o mac-remote-launcher launcher/launcher.c
           clang -O2 -Wall -fobjc-arc -o screen-stream launcher/screen-stream.m \
             -framework Foundation -framework ScreenCaptureKit -framework VideoToolbox \
-            -framework CoreMedia -framework CoreVideo -framework CoreGraphics
+            -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework QuartzCore
           file mac-remote-launcher screen-stream
       - name: Screen streamer exits when its input closes
         run: |

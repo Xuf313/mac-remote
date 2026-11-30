@@ -1,4 +1,5 @@
 #import <CoreMedia/CoreMedia.h>
+#import <QuartzCore/QuartzCore.h>
 #import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <VideoToolbox/VideoToolbox.h>
@@ -10,6 +11,8 @@ static VTCompressionSessionRef compressionSession;
 static CVPixelBufferRef lastPixelBuffer;
 static BOOL keyFrameRequested = YES;
 static int frameRate = 60;
+static int targetFrameRate = 60;
+static CFTimeInterval lastEncodeTime = 0;
 static NSObject *outputLock;
 static SCStream *captureStream;
 
@@ -76,7 +79,14 @@ static void encodedFrame(void *outputReference, void *sourceReference, OSStatus 
     writeChunk(keyFrame, payload);
 }
 
+static void setBitRate(int bitRate) {
+    VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_AverageBitRate, (__bridge CFNumberRef)@(bitRate));
+    NSArray *limits = @[@(bitRate / 8 / 4), @0.25];
+    VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_DataRateLimits, (__bridge CFArrayRef)limits);
+}
+
 static void encodePixelBuffer(CVPixelBufferRef pixelBuffer) {
+    lastEncodeTime = CACurrentMediaTime();
     NSDictionary *options = keyFrameRequested ? @{(__bridge NSString *)kVTEncodeFrameOptionKey_ForceKeyFrame: @YES} : nil;
     keyFrameRequested = NO;
     CMTime timestamp = CMClockGetTime(CMClockGetHostTimeClock());
@@ -96,7 +106,8 @@ static BOOL createCompressionSession(int width, int height, int bitRate) {
     VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_RealTime, kCFBooleanTrue);
     VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
     VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel);
-    VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_AverageBitRate, (__bridge CFNumberRef)@(bitRate));
+    setBitRate(bitRate);
+    VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_MaxFrameDelayCount, (__bridge CFNumberRef)@0);
     VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_ExpectedFrameRate, (__bridge CFNumberRef)@(frameRate));
     VTSessionSetProperty(compressionSession, kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, (__bridge CFNumberRef)@10);
     VTCompressionSessionPrepareToEncodeFrames(compressionSession);
@@ -128,6 +139,9 @@ static BOOL createCompressionSession(int width, int height, int bitRate) {
         CVPixelBufferRelease(lastPixelBuffer);
     }
     lastPixelBuffer = CVPixelBufferRetain(pixelBuffer);
+    if (!keyFrameRequested && CACurrentMediaTime() - lastEncodeTime < 0.9 / targetFrameRate) {
+        return;
+    }
     encodePixelBuffer(pixelBuffer);
 }
 
@@ -151,6 +165,17 @@ int main(int argc, const char *argv[]) {
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             char line[64];
             while (fgets(line, sizeof line, stdin) != NULL) {
+                int value = atoi(line + 1);
+                if (line[0] == 'b' && value > 0) {
+                    dispatch_async(encodeQueue, ^{
+                        setBitRate(value);
+                    });
+                }
+                if (line[0] == 'r' && value > 0) {
+                    dispatch_async(encodeQueue, ^{
+                        targetFrameRate = MIN(value, frameRate);
+                    });
+                }
                 if (line[0] == 'k') {
                     dispatch_async(encodeQueue, ^{
                         keyFrameRequested = YES;

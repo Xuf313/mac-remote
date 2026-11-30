@@ -922,7 +922,6 @@ const PREVIEW_SLOW_DELAY_MS = 600;
 const videoPreviewSupported = "VideoDecoder" in window && "EncodedVideoChunk" in window;
 let requestedVideoPreview = false;
 let videoDecoder = null;
-let videoTimestamp = 0;
 let lastKeyFrameRequest = 0;
 let previewPermissionTimer = null;
 const offlineScreen = document.getElementById("offline");
@@ -1126,6 +1125,7 @@ function startVideoDecoder(codec) {
         previewLayer.style.setProperty("--screen-ratio", String(frame.displayWidth / frame.displayHeight));
       }
       context.drawImage(frame, 0, 0);
+      if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "videoAck", sequence: frame.timestamp }));
       frame.close();
       if (!previewEnabled) return;
       previewLayer.classList.add("loaded");
@@ -1137,9 +1137,10 @@ function startVideoDecoder(codec) {
 }
 
 function showVideoChunk(buffer) {
-  if (!previewEnabled || buffer.byteLength < 3) return;
-  const keyFrame = new Uint8Array(buffer, 1, 1)[0] === 1;
-  const bytes = new Uint8Array(buffer, 2);
+  if (!previewEnabled || buffer.byteLength < 7) return;
+  const sequence = new DataView(buffer, 1, 4).getUint32(0);
+  const keyFrame = new Uint8Array(buffer, 5, 1)[0] === 1;
+  const bytes = new Uint8Array(buffer, 6);
   if (!videoDecoder) {
     const codec = keyFrame ? codecFromKeyFrame(bytes) : null;
     if (!codec) {
@@ -1153,13 +1154,8 @@ function showVideoChunk(buffer) {
       return;
     }
   }
-  if (!keyFrame && videoDecoder.decodeQueueSize > 2) {
-    resetVideoDecoder(true);
-    return;
-  }
   try {
-    videoTimestamp += 16667;
-    videoDecoder.decode(new EncodedVideoChunk({ type: keyFrame ? "key" : "delta", timestamp: videoTimestamp, data: bytes }));
+    videoDecoder.decode(new EncodedVideoChunk({ type: keyFrame ? "key" : "delta", timestamp: sequence, data: bytes }));
   } catch {
     resetVideoDecoder(true);
   }
