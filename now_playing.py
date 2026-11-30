@@ -45,7 +45,16 @@ end tell
 CHROMIUM_TAB_SCRIPT = """
 tell application "{app}"
   if (count of windows) is 0 then return ""
-  return (URL of active tab of front window) & linefeed & (title of active tab of front window)
+  set tabAddress to URL of active tab of front window
+  set tabTitle to ""
+  try
+    set tabTitle to title of active tab of front window
+  on error
+    try
+      set tabTitle to name of active tab of front window
+    end try
+  end try
+  return tabAddress & linefeed & tabTitle
 end tell
 """
 
