@@ -335,7 +335,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 <div class="page page-remote">
 <div class="browser-bar" role="group" aria-label="Browser and windows">
   <button data-key="escape" aria-label="Escape"><span class="bar-text">esc</span></button>
-  <button data-key="enter" aria-label="Return"><svg class="glyph"><use href="#g-return"/></svg></button>
+  <button data-shortcut="fullscreen" aria-label="Toggle full screen"><svg class="glyph"><use href="#g-fullscreen"/></svg></button>
   <span class="bar-divider"></span>
   <button data-shortcut="browser_back" aria-label="Go back"><svg class="glyph"><use href="#g-arrow-left"/></svg></button>
   <button data-shortcut="browser_forward" aria-label="Go forward"><svg class="glyph"><use href="#g-arrow-right"/></svg></button>
@@ -345,14 +345,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <span class="bar-divider"></span>
   <button data-shortcut="previous_space" aria-label="Previous desktop"><svg class="glyph"><use href="#g-space-previous"/></svg></button>
   <button data-shortcut="next_space" aria-label="Next desktop"><svg class="glyph"><use href="#g-space-next"/></svg></button>
-  <button data-shortcut="fullscreen" aria-label="Toggle full screen"><svg class="glyph"><use href="#g-fullscreen"/></svg></button>
+  <span class="bar-divider"></span>
+  <button data-key="enter" aria-label="Return"><svg class="glyph"><use href="#g-return"/></svg></button>
 </div>
 
 <div class="keys">
-  <button class="labelled" id="quit-key-button" aria-label="Quit app"><span class="key"><svg class="glyph"><use href="#g-quit"/></svg></span><small>Quit</small></button>
-  <button class="labelled" id="center-button"><span class="key"><svg class="glyph"><use href="#g-center"/></svg></span><small>Center</small></button>
   <button class="labelled" id="keyboard-button"><span class="key"><svg class="glyph"><use href="#g-keyboard"/></svg></span><small>Keyboard</small></button>
+  <button class="labelled" id="center-button"><span class="key"><svg class="glyph"><use href="#g-center"/></svg></span><small>Center</small></button>
   <button class="labelled" data-shortcut="close_window" aria-label="Close window or tab"><span class="key"><svg class="glyph"><use href="#g-close"/></svg></span><small>Close</small></button>
+  <button class="labelled" id="quit-key-button" aria-label="Quit app"><span class="key"><svg class="glyph"><use href="#g-quit"/></svg></span><small>Quit</small></button>
   <button class="key" id="right-click-button" aria-label="Right click"><svg class="glyph"><use href="#g-mouse"/></svg></button>
   <button class="key hold" id="drag-button" aria-label="Hold to drag"><svg class="glyph"><use href="#g-drag"/></svg></button>
   <button class="key" data-media="mute" aria-label="Mute"><svg class="glyph"><use href="#g-mute"/></svg></button>
