@@ -74,9 +74,9 @@ AppleScript (browser page scripts must then be allowed; Dia needs make-dia-launc
 - Check detection: `.venv/bin/python3 server.py --check-now-playing`, or see "Now playing:" lines in
   `~/Library/Logs/mac-remote.log`.
 
-Bar under the touch area: page back / forward (⌘[ ⌘]), previous / next tab (⌃⇧⇥ ⌃⇥), previous / next desktop or full-screen app (⌃← ⌃→), full screen (⌃⌘F).
-Close key closes the current tab or window (⌘W).
-Edge chevrons are arrow keys; Esc; Keyboard types on the Mac (Return from its keyboard); media and volume keys at the bottom.
+Bar under the touch area: Esc, Return, page back / forward (⌘[ ⌘]), previous / next tab (⌃⇧⇥ ⌃⇥), previous / next desktop or full-screen app (⌃← ⌃→), full screen (⌃⌘F).
+Quit shows the app in front (quit it or close its window); Close closes the current tab or window (⌘W).
+Edge chevrons are arrow keys; Keyboard types on the Mac; media and volume keys at the bottom.
 Settings (•••): pointer speed (how far you turn to cross the screen), Always Aim, Natural Scrolling.
 
 `--port 9000` to change port, `--dry-run` to test without controlling the Mac.
