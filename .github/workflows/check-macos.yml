@@ -31,3 +31,22 @@ jobs:
           sleep 3
           echo "lsappinfo front: $(lsappinfo front)"
           .venv/bin/python3 -c "import deck; print('front window app:', deck.front_window_app())"
+      - name: Quit closes only the chosen app
+        run: |
+          open -a Calculator
+          open -a TextEdit
+          sleep 4
+          .venv/bin/python3 - <<'PY'
+          import asyncio, subprocess, deck
+          pressed = []
+          mac_deck = deck.MacDeck(pressed.append)
+          async def main():
+              front = await mac_deck.front_app()
+              print("front:", front)
+              await mac_deck.quit_app(front["pid"])
+              await asyncio.sleep(3)
+          asyncio.run(main())
+          running = subprocess.run(["pgrep", "-x", "Calculator"], capture_output=True).returncode == 0
+          print("shortcuts pressed:", pressed, "| Calculator still running:", running)
+          assert not pressed and running
+          PY
