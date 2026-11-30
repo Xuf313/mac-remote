@@ -10,10 +10,12 @@ APP_FOLDERS = [
     Path("/System/Applications/Utilities"),
     Path.home() / "Applications",
 ]
-MISSION_CONTROL_PATHS = [
-    Path("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
-    Path("/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
+DOCK_FUNCTION_BUNDLES = [
+    "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework",
+    "/System/Library/Frameworks/ApplicationServices.framework",
 ]
+DOCK_NOTIFICATIONS = {"mission_control": "com.apple.expose.awake", "show_desktop": "com.apple.showdesktop.awake"}
+APP_ICON_PIXELS = 128
 FIND_RESULT_LIMIT = 30
 FIND_TIMEOUT_SECONDS = 4
 LSAPPINFO_FIELD = re.compile(r'"(?:LSDisplayName|pid)"\s*=\s*"?([^"\n]+)"?')
@@ -39,12 +41,55 @@ async def launch(*arguments):
         log.warning("Could not run %s: %s", arguments[0], error)
 
 
-def installed_apps():
-    names = set()
+def installed_app_paths():
+    paths = {}
     for folder in APP_FOLDERS:
         if folder.is_dir():
-            names.update(entry.stem for entry in folder.glob("*.app"))
-    return sorted(names, key=str.lower)
+            for entry in folder.glob("*.app"):
+                paths.setdefault(entry.stem, entry)
+    return paths
+
+
+def installed_apps():
+    return sorted(installed_app_paths(), key=str.lower)
+
+
+def render_app_icon(app_path, size):
+    from AppKit import (
+        NSBitmapImageRep,
+        NSCompositingOperationSourceOver,
+        NSDeviceRGBColorSpace,
+        NSGraphicsContext,
+        NSWorkspace,
+        NSZeroRect,
+    )
+
+    icon = NSWorkspace.sharedWorkspace().iconForFile_(str(app_path))
+    bitmap = NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
+        None, size, size, 8, 4, True, False, NSDeviceRGBColorSpace, 0, 0
+    )
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.setCurrentContext_(NSGraphicsContext.graphicsContextWithBitmapImageRep_(bitmap))
+    icon.drawInRect_fromRect_operation_fraction_(((0, 0), (size, size)), NSZeroRect, NSCompositingOperationSourceOver, 1.0)
+    NSGraphicsContext.restoreGraphicsState()
+    return bytes(bitmap.representationUsingType_properties_(4, {}))
+
+
+def send_dock_notification(notification):
+    try:
+        import objc
+        from Foundation import NSBundle
+    except ImportError:
+        return False
+    functions = {}
+    for bundle_path in DOCK_FUNCTION_BUNDLES:
+        bundle = NSBundle.bundleWithPath_(bundle_path)
+        if bundle is not None:
+            objc.loadBundleFunctions(bundle, functions, [("CoreDockSendNotification", b"v@^v")])
+        if "CoreDockSendNotification" in functions:
+            functions["CoreDockSendNotification"](notification, None)
+            return True
+    return False
 
 
 def relative_folder(path):
@@ -58,6 +103,21 @@ def relative_folder(path):
 class MacDeck:
     def __init__(self, press_shortcut):
         self.press_shortcut = press_shortcut
+        self.icon_cache = {}
+
+    async def app_icon(self, name):
+        if name in self.icon_cache:
+            return self.icon_cache[name]
+        app_path = installed_app_paths().get(name)
+        if app_path is None:
+            return None
+        try:
+            icon = render_app_icon(app_path, APP_ICON_PIXELS)
+        except Exception as error:
+            log.warning("Could not draw the icon for %s: %s", name, error)
+            icon = None
+        self.icon_cache[name] = icon
+        return icon
 
     async def list_apps(self):
         return installed_apps()
@@ -71,11 +131,17 @@ class MacDeck:
             await launch("open", url)
 
     async def mission_control(self, show_desktop=False):
-        for path in MISSION_CONTROL_PATHS:
-            if path.exists():
-                await launch(str(path), *(["1"] if show_desktop else []))
+        action = "show_desktop" if show_desktop else "mission_control"
+        try:
+            if send_dock_notification(DOCK_NOTIFICATIONS[action]):
                 return
-        self.press_shortcut("show_desktop" if show_desktop else "mission_control")
+        except Exception as error:
+            log.warning("Dock notification failed for %s: %s", action, error)
+        log.info("Using keyboard shortcut for %s", action)
+        if show_desktop:
+            self.press_shortcut("show_desktop")
+        else:
+            await launch("open", "-b", "com.apple.exposelauncher")
 
     async def front_app(self):
         session = await run_output("lsappinfo", "front")
@@ -152,6 +218,9 @@ class MacDeck:
 
 
 class DryRunDeck:
+    async def app_icon(self, name):
+        return None
+
     async def list_apps(self):
         return ["App Store", "Calendar", "Dia", "Finder", "Music", "Notes", "Safari", "Spotify", "System Settings", "Terminal"]
 

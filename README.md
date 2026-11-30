@@ -72,10 +72,10 @@ go back:
 |---|---|
 | Screenshot | ⌘⇧3, saved wherever your screenshots go |
 | Record Screen / Stop Recording | ⌘⇧5 recording toolbar (click Record with the pointer) / ⌃⌘Esc |
-| Mission Control / Show Desktop | Opens Mission Control directly |
+| Mission Control / Show Desktop | Asks the Dock directly, like the Mission Control key |
 | Find in Finder | Type a name; results from Spotlight appear on the phone, tap one to show it in Finder |
-| Open App | Pick from the Mac's apps every time (search, recent first) |
-| Open Website | Type an address or a search every time (recent list below) |
+| Open App | Pick from the Mac's apps (search, recent first). Tap the pin to put one on the tile with its icon; tap opens it, long-press changes it |
+| Open Website | Type an address or a search (recent list below). Pin one to show its icon on the tile; long-press changes it |
 | Quit | Shows the app in front: quit it, or close its window |
 
 ## Away from home (Tailscale)

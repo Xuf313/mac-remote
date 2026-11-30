@@ -130,8 +130,19 @@ body.action-open .action-sheet { transform: none; }
 .list { flex: 1; min-height: 0; overflow-y: auto; border-radius: 10px; background: var(--cell); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .list:empty { display: none; }
 .list-label { font-size: 13px; text-transform: uppercase; color: var(--secondary-label); margin: 4px 16px -4px; }
-.list button { display: block; width: 100%; text-align: left; padding: 11px 16px; touch-action: manipulation; }
-.list button + button { box-shadow: inset 16px 0 0 var(--cell), inset 0 .5px 0 var(--separator); }
+.list > button, .pick-main { display: block; width: 100%; text-align: left; padding: 11px 16px; touch-action: manipulation; }
+.list > button + button, .pick + .pick { box-shadow: inset 16px 0 0 var(--cell), inset 0 .5px 0 var(--separator); }
+.pick { display: flex; align-items: stretch; }
+.pick-main { flex: 1; min-width: 0; }
+.pin-toggle { flex: none; width: 52px; display: grid; place-items: center; color: var(--tertiary-label); touch-action: manipulation; }
+.pin-toggle[aria-pressed=true] { color: var(--blue); }
+.pin-toggle svg.glyph { width: 20px; height: 20px; }
+.tile-icon, .tile-letter { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+.tile-letter { display: grid; place-items: center; font-size: 20px; font-weight: 700; color: #fff; background: linear-gradient(160deg, #5ac8fa, #0a84ff); }
+.tile.pinned { position: relative; }
+.tile.pinned span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-badge { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; color: var(--blue); }
+.sheet-note { margin: 0 4px; font-size: 13px; color: var(--secondary-label); }
 .list button small { display: block; font-size: 13px; color: var(--secondary-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list button.pressed, .list button:active { background: var(--key-pressed); }
 .empty-note { color: var(--secondary-label); font-size: 15px; text-align: center; padding: 18px 0; }
@@ -261,6 +272,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <symbol id="g-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></symbol>
   <symbol id="g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/></symbol>
   <symbol id="g-quit" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.8a7 7 0 1 0 9.6 0"/></symbol>
+  <symbol id="g-pin" viewBox="0 0 24 24"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11v-1.5L10 9z"/><path d="M12 14v6.5"/></symbol>
   <symbol id="g-remote" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.6"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></symbol>
   <symbol id="g-hand" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0v3.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.3 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></symbol>
   <symbol id="g-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="solid" d="M10 8.6v6.8a.5.5 0 0 0 .77.42l5.2-3.4a.5.5 0 0 0 0-.84l-5.2-3.4A.5.5 0 0 0 10 8.6z"/></symbol>
@@ -1447,6 +1459,93 @@ function listButton(attributes, title, detail) {
   return `<button ${attributes}>${escapeText(title)}${detail ? `<small>${escapeText(detail)}</small>` : ""}</button>`;
 }
 
+const LONG_PRESS_MS = 550;
+const pinGlyph = '<svg class="glyph"><use href="#g-pin"/></svg>';
+let pinnedApp = readText("pinnedApp");
+let pinnedSite = readText("pinnedSite");
+
+function readText(key) {
+  try { return localStorage.getItem(key) || ""; } catch { return ""; }
+}
+
+function writeText(key, value) {
+  try {
+    if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+  } catch {}
+}
+
+function pickRow(attribute, value, title, detail, pinned) {
+  const safeValue = escapeText(value);
+  return `<div class="pick"><button class="pick-main" data-${attribute}="${safeValue}">${escapeText(title)}${detail ? `<small>${escapeText(detail)}</small>` : ""}</button><button class="pin-toggle" data-pin-${attribute}="${safeValue}" aria-pressed="${pinned}" aria-label="${pinned ? "Unpin" : "Pin to tile"}">${pinGlyph}</button></div>`;
+}
+
+function siteHost(address) {
+  try { return new URL(address).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+function isSearchAddress(address) {
+  return address.startsWith("https://www.google.com/search?");
+}
+
+function tileIconSources(kind, value) {
+  if (kind === "app") return [`/app-icon?name=${encodeURIComponent(value)}&token=${encodeURIComponent(token)}`];
+  if (isSearchAddress(value)) return [];
+  const host = (() => { try { return new URL(value).host; } catch { return ""; } })();
+  return host ? [`https://${host}/apple-touch-icon.png`, `https://${host}/favicon.ico`] : [];
+}
+
+function showTileIcon(tile, sources, letter) {
+  const fallback = () => {
+    const badge = document.createElement("span");
+    badge.className = "tile-letter";
+    badge.textContent = (letter || "?").slice(0, 1).toUpperCase();
+    const image = tile.querySelector(".tile-icon");
+    if (image) image.replaceWith(badge);
+  };
+  const image = tile.querySelector(".tile-icon");
+  const remaining = [...sources];
+  const tryNext = () => {
+    const source = remaining.shift();
+    if (!source) { fallback(); return; }
+    image.src = source;
+  };
+  image.addEventListener("error", tryNext);
+  image.addEventListener("load", () => { if (image.naturalWidth < 16) tryNext(); });
+  tryNext();
+}
+
+function renderPinnedTiles() {
+  const appTile = document.querySelector('[data-deck="openApp"]');
+  const siteTile = document.querySelector('[data-deck="openWebsite"]');
+  appTile.classList.toggle("pinned", Boolean(pinnedApp));
+  siteTile.classList.toggle("pinned", Boolean(pinnedSite));
+  if (pinnedApp) {
+    appTile.innerHTML = `<img class="tile-icon" alt=""><span>${escapeText(pinnedApp)}</span><svg class="pin-badge glyph"><use href="#g-pin"/></svg>`;
+    showTileIcon(appTile, tileIconSources("app", pinnedApp), pinnedApp);
+  } else {
+    appTile.innerHTML = '<svg class="glyph"><use href="#g-apps"/></svg><span>Open App</span>';
+  }
+  if (pinnedSite) {
+    const label = isSearchAddress(pinnedSite) ? siteLabel(pinnedSite) : siteHost(pinnedSite);
+    siteTile.innerHTML = `<img class="tile-icon" alt=""><span>${escapeText(label)}</span><svg class="pin-badge glyph"><use href="#g-pin"/></svg>`;
+    showTileIcon(siteTile, tileIconSources("site", pinnedSite), label);
+  } else {
+    siteTile.innerHTML = '<svg class="glyph"><use href="#g-globe"/></svg><span>Open Website</span>';
+  }
+}
+
+function setPinnedApp(name) {
+  pinnedApp = name;
+  writeText("pinnedApp", name);
+  renderPinnedTiles();
+}
+
+function setPinnedSite(address) {
+  pinnedSite = address;
+  writeText("pinnedSite", address);
+  renderPinnedTiles();
+}
+
 function renderAppList(names) {
   installedApps = names || [];
   const list = document.getElementById("app-list");
@@ -1455,8 +1554,9 @@ function renderAppList(names) {
   const recent = readRecent("recentApps").filter(name => installedApps.includes(name));
   const matching = installedApps.filter(name => name.toLowerCase().includes(query));
   const ordered = query ? matching : [...recent, ...installedApps.filter(name => !recent.includes(name))];
-  list.innerHTML = ordered.length
-    ? ordered.map(name => listButton(`data-app="${escapeText(name)}"`, name, !query && recent.includes(name) ? "Recent" : "")).join("")
+  const pinnedFirst = !query && pinnedApp && installedApps.includes(pinnedApp) ? [pinnedApp, ...ordered.filter(name => name !== pinnedApp)] : ordered;
+  list.innerHTML = pinnedFirst.length
+    ? pinnedFirst.map(name => pickRow("app", name, name, name === pinnedApp ? "Pinned to the tile" : !query && recent.includes(name) ? "Recent" : "", name === pinnedApp)).join("")
     : `<p class="empty-note">${installedApps.length ? "No matching apps" : "Loading apps…"}</p>`;
 }
 
@@ -1465,6 +1565,13 @@ function openAppSheet() {
   const search = document.getElementById("app-search");
   search.addEventListener("input", () => renderAppList(installedApps));
   document.getElementById("app-list").addEventListener("click", event => {
+    const pin = event.target.closest("[data-pin-app]");
+    if (pin) {
+      haptic();
+      setPinnedApp(pin.dataset.pinApp === pinnedApp ? "" : pin.dataset.pinApp);
+      renderAppList(installedApps);
+      return;
+    }
     const button = event.target.closest("[data-app]");
     if (!button) return;
     deckAction("openApp", { name: button.dataset.app });
@@ -1490,9 +1597,18 @@ function siteLabel(address) {
   return address.replace(/^https?:\/\//, "");
 }
 
-function openWebsiteSheet() {
+function renderSiteList() {
+  const list = document.getElementById("site-list");
+  if (!list) return;
   const recent = readRecent("recentSites");
-  openActionSheet("Open Website", `<form class="field-row" id="site-form" novalidate><input class="field" id="site-input" type="text" inputmode="url" placeholder="Website or search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form>${recent.length ? '<p class="list-label">Recent</p>' : ""}<div class="list" id="site-list">${recent.map(site => listButton(`data-site="${escapeText(site)}"`, siteLabel(site), "")).join("")}</div>`);
+  const sites = pinnedSite ? [pinnedSite, ...recent.filter(site => site !== pinnedSite)] : recent;
+  list.innerHTML = sites.map(site => pickRow("site", site, siteLabel(site), site === pinnedSite ? "Pinned to the tile" : "", site === pinnedSite)).join("");
+  document.getElementById("site-list-label").hidden = sites.length === 0;
+}
+
+function openWebsiteSheet() {
+  openActionSheet("Open Website", `<form class="field-row" id="site-form" novalidate><input class="field" id="site-input" type="text" inputmode="url" placeholder="Website or search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form><p class="list-label" id="site-list-label">Recent · tap the pin to keep one on the tile</p><div class="list" id="site-list"></div>`);
+  renderSiteList();
   const openSite = address => {
     if (!address) return;
     deckAction("openUrl", { url: address });
@@ -1504,6 +1620,13 @@ function openWebsiteSheet() {
     openSite(websiteAddress(document.getElementById("site-input").value));
   });
   document.getElementById("site-list").addEventListener("click", event => {
+    const pin = event.target.closest("[data-pin-site]");
+    if (pin) {
+      haptic();
+      setPinnedSite(pin.dataset.pinSite === pinnedSite ? "" : pin.dataset.pinSite);
+      renderSiteList();
+      return;
+    }
     const button = event.target.closest("[data-site]");
     if (button) openSite(button.dataset.site);
   });
@@ -1569,19 +1692,53 @@ const deckActions = {
   missionControl: () => deckAction("missionControl"),
   showDesktop: () => deckAction("showDesktop"),
   find: openFindSheet,
-  openApp: openAppSheet,
-  openWebsite: openWebsiteSheet,
+  openApp: () => {
+    if (!pinnedApp) { openAppSheet(); return; }
+    deckAction("openApp", { name: pinnedApp });
+    rememberRecent("recentApps", pinnedApp);
+  },
+  openWebsite: () => {
+    if (!pinnedSite) { openWebsiteSheet(); return; }
+    deckAction("openUrl", { url: pinnedSite });
+    rememberRecent("recentSites", pinnedSite);
+  },
   quit: openQuitSheet,
 };
 
+const longPressSheets = { openApp: openAppSheet, openWebsite: openWebsiteSheet };
+
 document.querySelectorAll("[data-deck]").forEach(tile => {
-  tile.addEventListener("pointerdown", () => tile.classList.add("pressed"));
-  ["pointerup", "pointercancel", "pointerleave"].forEach(type => tile.addEventListener(type, () => tile.classList.remove("pressed")));
+  let longPressTimer = null;
+  let longPressed = false;
+  const endPress = () => {
+    tile.classList.remove("pressed");
+    clearTimeout(longPressTimer);
+  };
+  tile.addEventListener("pointerdown", () => {
+    tile.classList.add("pressed");
+    longPressed = false;
+    const sheet = longPressSheets[tile.dataset.deck];
+    if (sheet) {
+      longPressTimer = setTimeout(() => {
+        longPressed = true;
+        haptic();
+      }, LONG_PRESS_MS);
+    }
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(type => tile.addEventListener(type, endPress));
+  tile.addEventListener("contextmenu", event => event.preventDefault());
   tile.addEventListener("click", () => {
+    if (longPressed) {
+      longPressed = false;
+      longPressSheets[tile.dataset.deck]();
+      return;
+    }
     haptic();
     deckActions[tile.dataset.deck]();
   });
 });
+
+renderPinnedTiles();
 
 showPage(0);
 setMode(mode);

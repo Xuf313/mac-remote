@@ -196,6 +196,14 @@ def build_app(controller, token, deck):
         elif kind == "seekTo":
             await watcher.seek_to(max(0.0, float(message["position"])))
 
+    async def app_icon(request):
+        if not authorized(request):
+            raise web.HTTPNotFound()
+        icon = await deck.app_icon(request.query.get("name", ""))
+        if icon is None:
+            raise web.HTTPNotFound()
+        return web.Response(body=icon, content_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
     async def preview_image(request):
         if not authorized(request) or preview.frame is None:
             raise web.HTTPNotFound()
@@ -294,6 +302,7 @@ def build_app(controller, token, deck):
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
     app.router.add_get("/preview.jpg", preview_image)
+    app.router.add_get("/app-icon", app_icon)
     return app
 
 
