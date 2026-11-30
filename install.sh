@@ -47,7 +47,7 @@ else
 fi
 
 cd "$PROJECT_DIR"
-say "Installing Mac Remote in $PROJECT_DIR…"
+say "Installing Mac Remote in ${PROJECT_DIR}…"
 if [ ! -x .venv/bin/python3 ]; then
   python3 -m venv .venv
 fi
