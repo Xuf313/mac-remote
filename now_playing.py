@@ -10,7 +10,7 @@ YOUTUBE_VIDEO_ID = re.compile(
     r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})"
 )
 YOUTUBE_TITLE_NOISE = re.compile(r"^\(\d+\)\s*|\s*-\s*YouTube$")
-CHROMIUM_BROWSERS = ["Google Chrome", "Arc", "Brave Browser", "Microsoft Edge"]
+CHROMIUM_BROWSERS = ["Dia", "Google Chrome", "Arc", "Brave Browser", "Microsoft Edge"]
 BROWSERS = ["Safari", *CHROMIUM_BROWSERS]
 PLAYER_APPS = ["Spotify", "Music"]
 
