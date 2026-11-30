@@ -1,5 +1,8 @@
+import os
+import time
+
 import Quartz
-from AppKit import NSEvent
+from AppKit import NSApplicationActivateIgnoringOtherApps, NSEvent, NSRunningApplication
 
 KEY_CODES = {
     "left": 123,
@@ -27,7 +30,6 @@ SHORTCUTS = {
     "browser_forward": (30, ("command",)),
     "previous_tab": (48, ("control", "shift")),
     "next_tab": (48, ("control",)),
-    "next_window": (50, ("command",)),
     "fullscreen": (3, ("control", "command")),
 }
 
@@ -48,6 +50,8 @@ MOUSE_BUTTONS = {
     "right": (Quartz.kCGEventRightMouseDown, Quartz.kCGEventRightMouseUp, Quartz.kCGMouseButtonRight),
 }
 
+WINDOW_CYCLE_SECONDS = 2.0
+MIN_WINDOW_SIDE = 120
 SYSTEM_DEFINED_EVENT = 14
 AUX_CONTROL_SUBTYPE = 8
 
@@ -58,6 +62,52 @@ def accessibility_granted(prompt=True):
     except ImportError:
         return True
     return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
+
+
+def on_screen_windows():
+    options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
+    window_list = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []
+    own_process = os.getpid()
+    windows = []
+    windows_seen_per_app = {}
+    for window in window_list:
+        if window.get("kCGWindowLayer", 1) != 0 or window.get("kCGWindowAlpha", 1) == 0:
+            continue
+        bounds = window.get("kCGWindowBounds") or {}
+        if bounds.get("Width", 0) < MIN_WINDOW_SIDE or bounds.get("Height", 0) < MIN_WINDOW_SIDE:
+            continue
+        process = window.get("kCGWindowOwnerPID")
+        if process is None or process == own_process:
+            continue
+        index_in_app = windows_seen_per_app.get(process, 0)
+        windows_seen_per_app[process] = index_in_app + 1
+        windows.append((process, index_in_app))
+    return windows
+
+
+def focus_window(process, index_in_app):
+    try:
+        from HIServices import (
+            AXUIElementCopyAttributeValue,
+            AXUIElementCreateApplication,
+            AXUIElementPerformAction,
+            AXUIElementSetAttributeValue,
+            kAXMainAttribute,
+            kAXRaiseAction,
+            kAXWindowsAttribute,
+        )
+
+        application_element = AXUIElementCreateApplication(process)
+        error, app_windows = AXUIElementCopyAttributeValue(application_element, kAXWindowsAttribute, None)
+        if not error and app_windows and index_in_app < len(app_windows):
+            window = app_windows[index_in_app]
+            AXUIElementSetAttributeValue(window, kAXMainAttribute, True)
+            AXUIElementPerformAction(window, kAXRaiseAction)
+    except ImportError:
+        pass
+    application = NSRunningApplication.runningApplicationWithProcessIdentifier_(process)
+    if application is not None:
+        application.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
 
 
 def post(event, flags=0):
@@ -75,6 +125,9 @@ class MacInput:
         self.remainder_x = 0.0
         self.remainder_y = 0.0
         self.left_button_held = False
+        self.window_cycle = []
+        self.window_cycle_index = 0
+        self.window_cycle_time = 0.0
 
     def cursor_position(self):
         return Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
@@ -149,7 +202,21 @@ class MacInput:
         for pressed in (True, False):
             post_key(key_code, pressed)
 
+    def next_window(self):
+        now = time.monotonic()
+        if now - self.window_cycle_time > WINDOW_CYCLE_SECONDS or not self.window_cycle:
+            self.window_cycle = on_screen_windows()
+            self.window_cycle_index = 0
+        self.window_cycle_time = now
+        if len(self.window_cycle) < 2:
+            return
+        self.window_cycle_index = (self.window_cycle_index + 1) % len(self.window_cycle)
+        focus_window(*self.window_cycle[self.window_cycle_index])
+
     def press_shortcut(self, name):
+        if name == "next_window":
+            self.next_window()
+            return
         key_code, modifiers = SHORTCUTS[name]
         flags = 0
         for modifier in modifiers:
