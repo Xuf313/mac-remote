@@ -261,7 +261,7 @@ def main():
 
     if arguments.check_now_playing:
         watcher = NowPlayingWatcher(ARTWORK_FILE, None)
-        print(json.dumps(asyncio.run(watcher.read()), indent=2, ensure_ascii=False))
+        print(json.dumps(asyncio.run(watcher.snapshot()), indent=2, ensure_ascii=False))
         return
 
     lan_ip = detect_lan_ip()
