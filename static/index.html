@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mac Remote">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Mac Remote</title>
+<style>
+:root {
+  --background: #ffffff;
+  --grouped-background: #f2f2f7;
+  --surface: #f2f2f7;
+  --cell: #ffffff;
+  --key: #e9e9ee;
+  --key-pressed: #d1d1d6;
+  --label: #000000;
+  --secondary-label: rgba(60, 60, 67, .6);
+  --tertiary-label: rgba(60, 60, 67, .3);
+  --separator: rgba(60, 60, 67, .29);
+  --blue: #007aff;
+  --green: #34c759;
+  --red: #ff3b30;
+  --switch-off: rgba(120, 120, 128, .16);
+  --sheet-scrim: rgba(0, 0, 0, .3);
+  --edge-highlight: rgba(0, 0, 0, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #000000;
+    --grouped-background: #1c1c1e;
+    --surface: #1c1c1e;
+    --cell: #2c2c2e;
+    --key: #2c2c2e;
+    --key-pressed: #48484a;
+    --label: #ffffff;
+    --secondary-label: rgba(235, 235, 245, .6);
+    --tertiary-label: rgba(235, 235, 245, .3);
+    --separator: rgba(84, 84, 88, .65);
+    --blue: #0a84ff;
+    --green: #30d158;
+    --red: #ff453a;
+    --switch-off: rgba(120, 120, 128, .32);
+    --sheet-scrim: rgba(0, 0, 0, .5);
+    --edge-highlight: rgba(255, 255, 255, .08);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--background); color: var(--label); font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+body { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 18px; padding: calc(env(safe-area-inset-top) + 8px) 20px calc(env(safe-area-inset-bottom) + 16px); touch-action: manipulation; overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; touch-action: none; cursor: pointer; }
+svg.glyph { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.solid { fill: currentColor; stroke: none; }
+
+.navigation { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 48px; }
+.device { text-align: center; line-height: 1.2; }
+.device strong { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.41px; }
+.device span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--secondary-label); }
+.device i { width: 7px; height: 7px; border-radius: 50%; background: var(--tertiary-label); }
+.device.online i { background: var(--green); }
+.bar-button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--blue); background: var(--key); justify-self: center; }
+.bar-button svg.glyph { width: 20px; height: 20px; }
+.bar-button.pressed { opacity: .6; }
+.bar-button.active { background: var(--blue); color: #fff; }
+
+.surface { position: relative; flex: 1; min-height: 190px; border-radius: 32px; background: var(--surface); overflow: hidden; transition: box-shadow .2s, background .2s; }
+.surface.aiming { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--blue); }
+.surface.scrolling { box-shadow: inset 0 0 0 2px var(--secondary-label); }
+.edge { position: absolute; z-index: 1; display: grid; place-items: center; color: var(--tertiary-label); transition: color .1s; }
+.edge.up, .edge.down { left: 25%; width: 50%; height: 56px; }
+.edge.left, .edge.right { top: 25%; height: 50%; width: 56px; }
+.edge.up { top: 0; }
+.edge.down { bottom: 0; }
+.edge.left { left: 0; }
+.edge.right { right: 0; }
+.edge.down svg { rotate: 180deg; }
+.edge.left svg { rotate: -90deg; }
+.edge.right svg { rotate: 90deg; }
+.edge.pressed { color: var(--label); background: radial-gradient(closest-side, var(--edge-highlight), transparent); }
+.touch-area { position: absolute; inset: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; touch-action: none; }
+.touch-title { font-size: 17px; font-weight: 600; letter-spacing: -.41px; color: var(--secondary-label); transition: color .2s; }
+.surface.aiming .touch-title { color: var(--blue); }
+.touch-hint { font-size: 13px; color: var(--tertiary-label); line-height: 1.45; }
+.ripple { position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, var(--edge-highlight), transparent 70%); animation: ripple .5s ease-out forwards; pointer-events: none; }
+@keyframes ripple { from { scale: .3; opacity: 1; } to { scale: 1.8; opacity: 0; } }
+
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 60px 60px; gap: 14px 0; justify-items: center; }
+.labelled { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.labelled small { font-size: 12px; color: var(--secondary-label); }
+.key { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--key); transition: background .12s; }
+.key.pressed, .pressed > .key { background: var(--key-pressed); }
+.key.primary { background: var(--label); color: var(--background); }
+.key.primary.pressed { opacity: .75; }
+.labelled.active .key { background: var(--blue); color: #fff; }
+.key.hold.pressed { background: var(--blue); color: #fff; }
+.volume { grid-column: 4; grid-row: 2 / 4; width: 60px; border-radius: 30px; background: var(--key); display: flex; flex-direction: column; overflow: hidden; }
+.volume button { flex: 1; display: grid; place-items: center; transition: background .12s; }
+.volume button.pressed { background: var(--key-pressed); }
+.volume hr { margin: 0 14px; border: 0; height: .5px; background: var(--separator); }
+
+.scrim { position: fixed; inset: 0; z-index: 20; background: var(--sheet-scrim); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); border-radius: 12px 12px 0 0; background: var(--grouped-background); transform: translateY(105%); transition: transform .4s cubic-bezier(.32, .72, 0, 1); }
+body.sheet-open .scrim { opacity: 1; pointer-events: auto; }
+body.sheet-open .sheet { transform: none; }
+.grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--tertiary-label); margin: 6px auto 0; }
+.sheet-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 52px; }
+.sheet-header strong { font-size: 17px; font-weight: 600; letter-spacing: -.41px; }
+.sheet-header button { justify-self: end; color: var(--blue); font-weight: 600; padding: 8px 4px; }
+.group-title { margin: 18px 16px 7px; font-size: 13px; text-transform: uppercase; color: var(--secondary-label); }
+.group { background: var(--cell); border-radius: 10px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 16px; }
+.row + .row { box-shadow: inset 16px 0 0 var(--cell), inset 0 .5px 0 var(--separator); }
+.row .text { flex: 1; }
+.footer { margin: 7px 16px 0; font-size: 13px; color: var(--secondary-label); line-height: 1.4; }
+.slider-row { color: var(--secondary-label); }
+.slider-row svg.glyph { width: 20px; height: 20px; flex: none; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--blue) var(--fill, 30%), var(--switch-off) var(--fill, 30%)); outline: none; margin: 14px 0; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 .5px 4px rgba(0, 0, 0, .12), 0 6px 13px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); }
+.switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--switch-off); transition: background .25s; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 3px 1px rgba(0, 0, 0, .06); transition: transform .25s cubic-bezier(.32, .72, 0, 1); }
+.switch[aria-checked=true] { background: var(--green); }
+.switch[aria-checked=true]::after { transform: translateX(20px); }
+
+#start { position: fixed; inset: 0; z-index: 30; background: var(--background); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 64px) 36px calc(env(safe-area-inset-bottom) + 24px); }
+.welcome { flex: 1; }
+.app-icon { width: 80px; height: 80px; border-radius: 18px; margin: 0 auto 22px; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #3d9bff, #0066e0); box-shadow: 0 8px 20px rgba(0, 102, 224, .25); }
+.app-icon svg.glyph { width: 44px; height: 44px; stroke-width: 1.6; }
+#start h1 { margin: 0 0 36px; text-align: center; font: 700 34px/1.12 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: .37px; }
+.features { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; }
+.features li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+.features svg.glyph { width: 34px; height: 34px; color: var(--blue); margin-top: 2px; }
+.features strong { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.24px; }
+.features p { margin: 2px 0 0; font-size: 15px; color: var(--secondary-label); letter-spacing: -.24px; line-height: 1.33; }
+#start-message { margin: 0 0 16px; text-align: center; font-size: 13px; color: var(--secondary-label); }
+#start-message.error { color: var(--red); }
+.primary-button { width: 100%; height: 50px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 600; letter-spacing: -.41px; }
+.primary-button:active { opacity: .8; }
+
+.offscreen { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+@media (max-height: 640px) { body { gap: 12px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
+@media (prefers-reduced-motion: reduce) { .ripple { animation: none; } .sheet, .switch::after { transition: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="g-chevron" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="g-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="g-center" viewBox="0 0 24 24"><path d="M4 8.5V6.5A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2"/><circle class="solid" cx="12" cy="12" r="2"/></symbol>
+  <symbol id="g-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M9.8 10h.01M13.1 10h.01M16.4 10h.01M8 14h8"/></symbol>
+  <symbol id="g-return" viewBox="0 0 24 24"><path d="M19 5.5v5a3.5 3.5 0 0 1-3.5 3.5H5.5"/><path d="M9.5 10l-4 4 4 4"/></symbol>
+  <symbol id="g-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 3v6.5"/><path class="solid" d="M12.8 3.6a5.5 5.5 0 0 1 4.7 5.4v.6h-4.7z"/></symbol>
+  <symbol id="g-drag" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9.2 5.8 12 3l2.8 2.8M9.2 18.2 12 21l2.8-2.8M5.8 9.2 3 12l2.8 2.8M18.2 9.2 21 12l-2.8 2.8"/></symbol>
+  <symbol id="g-mute" viewBox="0 0 24 24"><path class="solid" d="M11 5.2v13.6a.6.6 0 0 1-1 .45L6.2 16H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.2L10 4.75a.6.6 0 0 1 1 .45z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></symbol>
+  <symbol id="g-previous" viewBox="0 0 24 24"><path class="solid" d="M11.2 7.1v9.8a.7.7 0 0 1-1.1.57L3.4 12.57a.7.7 0 0 1 0-1.14l6.7-4.9a.7.7 0 0 1 1.1.57zM20.6 7.1v9.8a.7.7 0 0 1-1.1.57l-6.7-4.9a.7.7 0 0 1 0-1.14l6.7-4.9a.7.7 0 0 1 1.1.57z"/></symbol>
+  <symbol id="g-next" viewBox="0 0 24 24"><path class="solid" d="M12.8 7.1v9.8a.7.7 0 0 0 1.1.57l6.7-4.9a.7.7 0 0 0 0-1.14l-6.7-4.9a.7.7 0 0 0-1.1.57zM3.4 7.1v9.8a.7.7 0 0 0 1.1.57l6.7-4.9a.7.7 0 0 0 0-1.14L4.5 6.53a.7.7 0 0 0-1.1.57z"/></symbol>
+  <symbol id="g-play-pause" viewBox="0 0 24 24"><path class="solid" d="M2.5 6.4v11.2a.7.7 0 0 0 1.08.59l8.5-5.6a.7.7 0 0 0 0-1.18l-8.5-5.6a.7.7 0 0 0-1.08.59z"/><rect class="solid" x="14.2" y="6" width="2.6" height="12" rx=".8"/><rect class="solid" x="19" y="6" width="2.6" height="12" rx=".8"/></symbol>
+  <symbol id="g-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="g-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="g-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></symbol>
+  <symbol id="g-ellipsis" viewBox="0 0 24 24"><circle class="solid" cx="6" cy="12" r="1.7"/><circle class="solid" cx="12" cy="12" r="1.7"/><circle class="solid" cx="18" cy="12" r="1.7"/></symbol>
+  <symbol id="g-slow" viewBox="0 0 24 24"><path class="solid" d="M9 8.5v7.2l1.7-1.6 1.1 2.6 1.1-.5-1.1-2.5h2.4z"/></symbol>
+  <symbol id="g-fast" viewBox="0 0 24 24"><path class="solid" d="M6 3.5v15.2l3.6-3.4 2.4 5.5 2.3-1-2.4-5.4h5z"/></symbol>
+  <symbol id="g-remote" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.6"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></symbol>
+  <symbol id="g-hand" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0v3.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.3 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></symbol>
+  <symbol id="g-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="solid" d="M10 8.6v6.8a.5.5 0 0 0 .77.42l5.2-3.4a.5.5 0 0 0 0-.84l-5.2-3.4A.5.5 0 0 0 10 8.6z"/></symbol>
+</svg>
+
+<div id="start">
+  <div class="welcome">
+    <div class="app-icon"><svg class="glyph"><use href="#g-remote"/></svg></div>
+    <h1>Welcome to<br>Mac Remote</h1>
+    <ul class="features">
+      <li><svg class="glyph"><use href="#g-scope"/></svg><div><strong>Point to move</strong><p>Hold the touch area and aim your iPhone at the Mac. The cursor follows.</p></div></li>
+      <li><svg class="glyph"><use href="#g-hand"/></svg><div><strong>Tap, swipe, scroll</strong><p>Tap to click, swipe to scroll and tap with two fingers to right-click.</p></div></li>
+      <li><svg class="glyph"><use href="#g-play-circle"/></svg><div><strong>Media and keys</strong><p>Play, pause, volume, arrow keys and a full keyboard.</p></div></li>
+    </ul>
+  </div>
+  <p id="start-message">Motion data is used only to move the cursor.</p>
+  <button class="primary-button" id="start-button">Continue</button>
+</div>
+
+<header class="navigation">
+  <button class="bar-button" id="lock-button" aria-label="Always aim"><svg class="glyph"><use href="#g-scope"/></svg></button>
+  <div class="device" id="device"><strong>Mac</strong><span><i></i><span id="status-text">Connecting…</span></span></div>
+  <button class="bar-button" id="settings-button" aria-label="Settings"><svg class="glyph"><use href="#g-ellipsis"/></svg></button>
+</header>
+
+<div class="surface" id="surface">
+  <button class="edge up" data-key="up" data-repeat aria-label="Up"><svg class="glyph"><use href="#g-chevron"/></svg></button>
+  <button class="edge right" data-key="right" data-repeat aria-label="Right"><svg class="glyph"><use href="#g-chevron"/></svg></button>
+  <button class="edge down" data-key="down" data-repeat aria-label="Down"><svg class="glyph"><use href="#g-chevron"/></svg></button>
+  <button class="edge left" data-key="left" data-repeat aria-label="Left"><svg class="glyph"><use href="#g-chevron"/></svg></button>
+  <div class="touch-area" id="pad">
+    <span class="touch-title" id="touch-title">Hold to Aim</span>
+    <span class="touch-hint">Tap to click · Swipe to scroll</span>
+  </div>
+</div>
+
+<div class="keys">
+  <button class="labelled" data-key="escape"><span class="key"><svg class="glyph"><use href="#g-back"/></svg></span><small>Back</small></button>
+  <button class="labelled" id="center-button"><span class="key"><svg class="glyph"><use href="#g-center"/></svg></span><small>Center</small></button>
+  <button class="labelled" id="keyboard-button"><span class="key"><svg class="glyph"><use href="#g-keyboard"/></svg></span><small>Keyboard</small></button>
+  <button class="labelled" data-key="enter"><span class="key"><svg class="glyph"><use href="#g-return"/></svg></span><small>Return</small></button>
+  <button class="key" id="right-click-button" aria-label="Right click"><svg class="glyph"><use href="#g-mouse"/></svg></button>
+  <button class="key hold" id="drag-button" aria-label="Hold to drag"><svg class="glyph"><use href="#g-drag"/></svg></button>
+  <button class="key" data-media="mute" aria-label="Mute"><svg class="glyph"><use href="#g-mute"/></svg></button>
+  <div class="volume">
+    <button data-media="volume_up" data-repeat aria-label="Volume up"><svg class="glyph"><use href="#g-plus"/></svg></button>
+    <hr>
+    <button data-media="volume_down" data-repeat aria-label="Volume down"><svg class="glyph"><use href="#g-minus"/></svg></button>
+  </div>
+  <button class="key" data-media="previous" aria-label="Previous"><svg class="glyph"><use href="#g-previous"/></svg></button>
+  <button class="key primary" data-media="play_pause" aria-label="Play or pause"><svg class="glyph"><use href="#g-play-pause"/></svg></button>
+  <button class="key" data-media="next" aria-label="Next"><svg class="glyph"><use href="#g-next"/></svg></button>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" aria-label="Settings">
+  <div class="grabber"></div>
+  <div class="sheet-header"><span></span><strong>Settings</strong><button id="done-button">Done</button></div>
+  <p class="group-title">Pointer Speed</p>
+  <div class="group">
+    <div class="row slider-row">
+      <svg class="glyph"><use href="#g-slow"/></svg>
+      <input type="range" id="sensitivity" min="8" max="80" step="1" aria-label="Pointer speed">
+      <svg class="glyph"><use href="#g-fast"/></svg>
+    </div>
+  </div>
+  <p class="group-title">Pointer</p>
+  <div class="group">
+    <div class="row"><span class="text">Always Aim</span><button class="switch" id="lock-switch" role="switch" aria-checked="false" aria-label="Always aim"></button></div>
+    <div class="row"><span class="text">Natural Scrolling</span><button class="switch" id="natural-switch" role="switch" aria-checked="true" aria-label="Natural scrolling"></button></div>
+  </div>
+  <p class="footer">With Always Aim on, the cursor follows the iPhone without holding the touch area.</p>
+</section>
+
+<input id="keyboard-input" class="offscreen" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<input type="checkbox" switch id="haptic-switch" class="offscreen" tabindex="-1" aria-hidden="true"><label for="haptic-switch" id="haptic-label" class="offscreen" aria-hidden="true"></label>
+
+<script>
+const DEADZONE_DEGREES_PER_SECOND = 1.2;
+const ACCELERATION_DIVISOR = 140;
+const AIM_DELAY_MS = 140;
+const TAP_MAX_MS = 260;
+const TAP_MAX_TRAVEL_PX = 10;
+const DOUBLE_TAP_MS = 380;
+const SCROLL_GAIN = 2.2;
+const REPEAT_DELAY_MS = 380;
+const REPEAT_INTERVAL_MS = 90;
+const KEYBOARD_SENTINEL = "_";
+
+const token = new URLSearchParams(location.search).get("token") || "";
+const deviceElement = document.getElementById("device");
+const statusText = document.getElementById("status-text");
+const surface = document.getElementById("surface");
+const pad = document.getElementById("pad");
+const touchTitle = document.getElementById("touch-title");
+const lockButton = document.getElementById("lock-button");
+const lockSwitch = document.getElementById("lock-switch");
+const naturalSwitch = document.getElementById("natural-switch");
+const sensitivitySlider = document.getElementById("sensitivity");
+const keyboardInput = document.getElementById("keyboard-input");
+const keyboardButton = document.getElementById("keyboard-button");
+const hapticLabel = document.getElementById("haptic-label");
+const startScreen = document.getElementById("start");
+const startMessage = document.getElementById("start-message");
+
+let socket = null;
+let sensitivity = readStored("sensitivity", 28);
+let naturalScrolling = readStored("naturalScrolling", 1) === 1;
+let devicePitchDegrees = 30;
+let lastMotionTime = performance.now();
+let pendingX = 0;
+let pendingY = 0;
+let aimingFromPad = false;
+let aimingFromDrag = false;
+let pointerLocked = false;
+let padTouch = null;
+let aimTimer = null;
+let lastTapTime = 0;
+let tapCount = 0;
+
+function readStored(key, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored === null ? fallback : Number(stored);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key, value) {
+  try { localStorage.setItem(key, String(value)); } catch {}
+}
+
+function haptic() {
+  if (navigator.vibrate) {
+    navigator.vibrate(8);
+  } else if (document.activeElement !== keyboardInput) {
+    hapticLabel.click();
+  }
+}
+
+function connect() {
+  socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
+  socket.onopen = () => setStatus(true);
+  socket.onclose = () => {
+    setStatus(false);
+    setTimeout(connect, 1000);
+  };
+}
+
+function setStatus(connected) {
+  deviceElement.classList.toggle("online", connected);
+  statusText.textContent = connected ? "Connected" : "Connecting…";
+}
+
+function send(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function pointerActive() {
+  const scrolling = padTouch && padTouch.scrolling;
+  return (aimingFromPad || aimingFromDrag || pointerLocked) && !scrolling;
+}
+
+function refreshPadState() {
+  const scrolling = Boolean(padTouch && padTouch.scrolling);
+  const active = pointerActive();
+  surface.classList.toggle("aiming", active);
+  surface.classList.toggle("scrolling", scrolling);
+  if (scrolling) touchTitle.textContent = "Scrolling";
+  else if (aimingFromDrag) touchTitle.textContent = "Dragging";
+  else if (active) touchTitle.textContent = pointerLocked && !aimingFromPad ? "Always Aiming" : "Aiming";
+  else touchTitle.textContent = "Hold to Aim";
+}
+
+function shapeRate(rate) {
+  const magnitude = Math.abs(rate);
+  if (magnitude < DEADZONE_DEGREES_PER_SECOND) return 0;
+  const adjusted = magnitude - DEADZONE_DEGREES_PER_SECOND;
+  return Math.sign(rate) * adjusted * (1 + adjusted / ACCELERATION_DIVISOR);
+}
+
+window.addEventListener("deviceorientation", event => {
+  if (event.beta !== null) devicePitchDegrees = event.beta;
+});
+
+window.addEventListener("devicemotion", event => {
+  const now = performance.now();
+  const elapsedSeconds = Math.min((now - lastMotionTime) / 1000, 0.05);
+  lastMotionTime = now;
+  if (!pointerActive() || !event.rotationRate) return;
+  const pitchRadians = Math.min(Math.max(devicePitchDegrees, 0), 90) * Math.PI / 180;
+  const rollRate = event.rotationRate.alpha || 0;
+  const tiltRate = event.rotationRate.beta || 0;
+  const twistRate = event.rotationRate.gamma || 0;
+  const yawRate = rollRate * Math.cos(pitchRadians) + twistRate * Math.sin(pitchRadians);
+  pendingX -= shapeRate(yawRate) * sensitivity * elapsedSeconds;
+  pendingY -= shapeRate(tiltRate) * sensitivity * elapsedSeconds;
+});
+
+function flushMovement() {
+  if (Math.abs(pendingX) >= 0.5 || Math.abs(pendingY) >= 0.5) {
+    send({ type: "move", dx: Number(pendingX.toFixed(2)), dy: Number(pendingY.toFixed(2)) });
+    pendingX = 0;
+    pendingY = 0;
+  }
+  requestAnimationFrame(flushMovement);
+}
+
+function findTouch(touchList, identifier) {
+  for (const touch of touchList) if (touch.identifier === identifier) return touch;
+  return null;
+}
+
+function showRipple(touch) {
+  const bounds = surface.getBoundingClientRect();
+  const ripple = document.createElement("span");
+  ripple.className = "ripple";
+  ripple.style.left = `${touch.clientX - bounds.left}px`;
+  ripple.style.top = `${touch.clientY - bounds.top}px`;
+  ripple.addEventListener("animationend", () => ripple.remove());
+  surface.appendChild(ripple);
+}
+
+pad.addEventListener("touchstart", event => {
+  event.preventDefault();
+  if (padTouch) {
+    padTouch.fingers = Math.max(padTouch.fingers, event.touches.length);
+    aimingFromPad = false;
+    refreshPadState();
+    return;
+  }
+  const touch = event.changedTouches[0];
+  showRipple(touch);
+  padTouch = {
+    identifier: touch.identifier,
+    startX: touch.clientX,
+    startY: touch.clientY,
+    lastX: touch.clientX,
+    lastY: touch.clientY,
+    startTime: performance.now(),
+    fingers: event.touches.length,
+    scrolling: false,
+  };
+  aimTimer = setTimeout(() => {
+    if (padTouch && !padTouch.scrolling && padTouch.fingers === 1) {
+      aimingFromPad = true;
+      haptic();
+      refreshPadState();
+    }
+  }, AIM_DELAY_MS);
+}, { passive: false });
+
+pad.addEventListener("touchmove", event => {
+  event.preventDefault();
+  if (!padTouch || aimingFromPad) return;
+  const touch = findTouch(event.touches, padTouch.identifier);
+  if (!touch) return;
+  const travel = Math.hypot(touch.clientX - padTouch.startX, touch.clientY - padTouch.startY);
+  if (!padTouch.scrolling && travel > TAP_MAX_TRAVEL_PX) {
+    padTouch.scrolling = true;
+    clearTimeout(aimTimer);
+    refreshPadState();
+  }
+  if (padTouch.scrolling) {
+    const direction = naturalScrolling ? 1 : -1;
+    send({
+      type: "scroll",
+      dx: (touch.clientX - padTouch.lastX) * SCROLL_GAIN * direction,
+      dy: (touch.clientY - padTouch.lastY) * SCROLL_GAIN * direction,
+    });
+  }
+  padTouch.lastX = touch.clientX;
+  padTouch.lastY = touch.clientY;
+}, { passive: false });
+
+function endPadTouch(event) {
+  event.preventDefault();
+  if (!padTouch || event.touches.length > 0) return;
+  clearTimeout(aimTimer);
+  const isTap = !padTouch.scrolling && !aimingFromPad && performance.now() - padTouch.startTime < TAP_MAX_MS;
+  if (isTap && padTouch.fingers >= 2) {
+    send({ type: "click", button: "right", clickState: 1 });
+    haptic();
+  } else if (isTap) {
+    const now = performance.now();
+    tapCount = now - lastTapTime < DOUBLE_TAP_MS ? tapCount + 1 : 1;
+    lastTapTime = now;
+    send({ type: "click", button: "left", clickState: tapCount });
+    haptic();
+  }
+  aimingFromPad = false;
+  padTouch = null;
+  refreshPadState();
+}
+
+pad.addEventListener("touchend", endPadTouch, { passive: false });
+pad.addEventListener("touchcancel", endPadTouch, { passive: false });
+
+function bindPress(element, onPress, onRelease) {
+  element.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    try { element.setPointerCapture(event.pointerId); } catch {}
+    element.classList.add("pressed");
+    haptic();
+    onPress();
+  });
+  const release = () => {
+    if (!element.classList.contains("pressed")) return;
+    element.classList.remove("pressed");
+    if (onRelease) onRelease();
+  };
+  element.addEventListener("pointerup", release);
+  element.addEventListener("pointercancel", release);
+}
+
+function bindRepeating(element, action) {
+  let delayTimer = null;
+  let repeatTimer = null;
+  bindPress(element, () => {
+    action();
+    delayTimer = setTimeout(() => { repeatTimer = setInterval(action, REPEAT_INTERVAL_MS); }, REPEAT_DELAY_MS);
+  }, () => {
+    clearTimeout(delayTimer);
+    clearInterval(repeatTimer);
+  });
+}
+
+function bindAction(element, action) {
+  (element.hasAttribute("data-repeat") ? bindRepeating : bindPress)(element, action);
+}
+
+document.querySelectorAll("[data-key]").forEach(element => {
+  bindAction(element, () => send({ type: "key", name: element.dataset.key }));
+});
+
+document.querySelectorAll("[data-media]").forEach(element => {
+  bindAction(element, () => send({ type: "media", name: element.dataset.media }));
+});
+
+bindPress(document.getElementById("right-click-button"), () => send({ type: "click", button: "right", clickState: 1 }));
+
+bindPress(document.getElementById("drag-button"), () => {
+  send({ type: "button", button: "left", pressed: true });
+  aimingFromDrag = true;
+  refreshPadState();
+}, () => {
+  send({ type: "button", button: "left", pressed: false });
+  aimingFromDrag = false;
+  refreshPadState();
+});
+
+bindPress(document.getElementById("center-button"), () => send({ type: "center" }));
+
+function setPointerLocked(locked) {
+  pointerLocked = locked;
+  lockButton.classList.toggle("active", locked);
+  lockSwitch.setAttribute("aria-checked", String(locked));
+  refreshPadState();
+}
+
+bindPress(lockButton, () => setPointerLocked(!pointerLocked));
+lockSwitch.addEventListener("click", () => { haptic(); setPointerLocked(!pointerLocked); });
+
+naturalSwitch.setAttribute("aria-checked", String(naturalScrolling));
+naturalSwitch.addEventListener("click", () => {
+  haptic();
+  naturalScrolling = !naturalScrolling;
+  naturalSwitch.setAttribute("aria-checked", String(naturalScrolling));
+  writeStored("naturalScrolling", naturalScrolling ? 1 : 0);
+});
+
+function setSheetOpen(open) {
+  document.body.classList.toggle("sheet-open", open);
+}
+
+document.getElementById("settings-button").addEventListener("click", () => { haptic(); setSheetOpen(true); });
+document.getElementById("scrim").addEventListener("click", () => setSheetOpen(false));
+document.getElementById("done-button").addEventListener("click", () => setSheetOpen(false));
+
+function renderSpeed() {
+  const share = (sensitivity - sensitivitySlider.min) / (sensitivitySlider.max - sensitivitySlider.min);
+  sensitivitySlider.style.setProperty("--fill", `${share * 100}%`);
+}
+
+sensitivitySlider.value = sensitivity;
+renderSpeed();
+sensitivitySlider.addEventListener("input", () => {
+  sensitivity = Number(sensitivitySlider.value);
+  writeStored("sensitivity", sensitivity);
+  renderSpeed();
+});
+
+keyboardInput.value = KEYBOARD_SENTINEL;
+keyboardButton.addEventListener("click", () => {
+  if (document.activeElement === keyboardInput) keyboardInput.blur();
+  else keyboardInput.focus();
+});
+keyboardInput.addEventListener("focus", () => keyboardButton.classList.add("active"));
+keyboardInput.addEventListener("blur", () => keyboardButton.classList.remove("active"));
+keyboardInput.addEventListener("beforeinput", event => {
+  event.preventDefault();
+  if (event.inputType === "deleteContentBackward") {
+    send({ type: "key", name: "backspace" });
+  } else if (event.data) {
+    send({ type: "text", value: event.data });
+  }
+});
+keyboardInput.addEventListener("input", () => { keyboardInput.value = KEYBOARD_SENTINEL; });
+keyboardInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    send({ type: "key", name: "enter" });
+  }
+});
+
+async function keepScreenAwake() {
+  try { await navigator.wakeLock.request("screen"); } catch {}
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") keepScreenAwake();
+});
+
+function showStartError(text) {
+  startMessage.textContent = text;
+  startMessage.classList.add("error");
+}
+
+document.getElementById("start-button").addEventListener("click", async () => {
+  if (!window.isSecureContext || !window.DeviceMotionEvent) {
+    showStartError("Motion sensors need HTTPS. Open the https:// link shown on the Mac.");
+    return;
+  }
+  const permissionRequests = [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .filter(eventType => eventType && typeof eventType.requestPermission === "function")
+    .map(eventType => eventType.requestPermission());
+  try {
+    const results = await Promise.all(permissionRequests);
+    if (results.some(result => result !== "granted")) throw new Error("denied");
+  } catch {
+    showStartError("Motion access was denied. Close this tab, reopen the link and tap Allow.");
+    return;
+  }
+  startScreen.hidden = true;
+  keepScreenAwake();
+});
+
+connect();
+requestAnimationFrame(flushMovement);
+</script>
+</body>
+</html>

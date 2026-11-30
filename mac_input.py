@@ -1,0 +1,134 @@
+import Quartz
+from AppKit import NSEvent
+
+KEY_CODES = {
+    "left": 123,
+    "right": 124,
+    "down": 125,
+    "up": 126,
+    "enter": 36,
+    "escape": 53,
+    "space": 49,
+    "backspace": 51,
+    "tab": 48,
+}
+
+MEDIA_KEYS = {
+    "volume_up": 0,
+    "volume_down": 1,
+    "mute": 7,
+    "play_pause": 16,
+    "next": 17,
+    "previous": 18,
+}
+
+MOUSE_BUTTONS = {
+    "left": (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp, Quartz.kCGMouseButtonLeft),
+    "right": (Quartz.kCGEventRightMouseDown, Quartz.kCGEventRightMouseUp, Quartz.kCGMouseButtonRight),
+}
+
+SYSTEM_DEFINED_EVENT = 14
+AUX_CONTROL_SUBTYPE = 8
+
+
+def accessibility_granted():
+    try:
+        from HIServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+    except ImportError:
+        return True
+    return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}))
+
+
+def post(event):
+    Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+
+class MacInput:
+    def __init__(self):
+        self.remainder_x = 0.0
+        self.remainder_y = 0.0
+        self.left_button_held = False
+
+    def cursor_position(self):
+        return Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
+
+    def screen_bounds(self):
+        _, display_ids, display_count = Quartz.CGGetActiveDisplayList(16, None, None)
+        rectangles = [Quartz.CGDisplayBounds(display_id) for display_id in display_ids[:display_count]]
+        left = min(rectangle.origin.x for rectangle in rectangles)
+        top = min(rectangle.origin.y for rectangle in rectangles)
+        right = max(rectangle.origin.x + rectangle.size.width for rectangle in rectangles)
+        bottom = max(rectangle.origin.y + rectangle.size.height for rectangle in rectangles)
+        return left, top, right - 1, bottom - 1
+
+    def warp_to(self, target_x, target_y, step_x=0, step_y=0):
+        if self.left_button_held:
+            event_type = Quartz.kCGEventLeftMouseDragged
+        else:
+            event_type = Quartz.kCGEventMouseMoved
+        event = Quartz.CGEventCreateMouseEvent(None, event_type, (target_x, target_y), Quartz.kCGMouseButtonLeft)
+        Quartz.CGEventSetIntegerValueField(event, Quartz.kCGMouseEventDeltaX, step_x)
+        Quartz.CGEventSetIntegerValueField(event, Quartz.kCGMouseEventDeltaY, step_y)
+        post(event)
+
+    def move(self, delta_x, delta_y):
+        self.remainder_x += delta_x
+        self.remainder_y += delta_y
+        step_x = int(self.remainder_x)
+        step_y = int(self.remainder_y)
+        if not step_x and not step_y:
+            return
+        self.remainder_x -= step_x
+        self.remainder_y -= step_y
+        position = self.cursor_position()
+        left, top, right, bottom = self.screen_bounds()
+        target_x = min(max(position.x + step_x, left), right)
+        target_y = min(max(position.y + step_y, top), bottom)
+        self.warp_to(target_x, target_y, step_x, step_y)
+
+    def center(self):
+        bounds = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        self.warp_to(bounds.origin.x + bounds.size.width / 2, bounds.origin.y + bounds.size.height / 2)
+
+    def mouse_event(self, button, pressed, click_state=1):
+        down_type, up_type, button_number = MOUSE_BUTTONS[button]
+        event = Quartz.CGEventCreateMouseEvent(
+            None, down_type if pressed else up_type, self.cursor_position(), button_number
+        )
+        Quartz.CGEventSetIntegerValueField(event, Quartz.kCGMouseEventClickState, click_state)
+        post(event)
+
+    def click(self, button, click_state):
+        self.mouse_event(button, True, click_state)
+        self.mouse_event(button, False, click_state)
+
+    def set_button(self, button, pressed):
+        self.mouse_event(button, pressed)
+        if button == "left":
+            self.left_button_held = pressed
+
+    def scroll(self, delta_x, delta_y):
+        event = Quartz.CGEventCreateScrollWheelEvent(
+            None, Quartz.kCGScrollEventUnitPixel, 2, int(round(delta_y)), int(round(delta_x))
+        )
+        post(event)
+
+    def press_key(self, name):
+        key_code = KEY_CODES[name]
+        for pressed in (True, False):
+            post(Quartz.CGEventCreateKeyboardEvent(None, key_code, pressed))
+
+    def type_text(self, text):
+        for character in text:
+            for pressed in (True, False):
+                event = Quartz.CGEventCreateKeyboardEvent(None, 0, pressed)
+                Quartz.CGEventKeyboardSetUnicodeString(event, len(character.encode("utf-16-le")) // 2, character)
+                post(event)
+
+    def press_media_key(self, name):
+        key = MEDIA_KEYS[name]
+        for flags, state in ((0xA00, 0xA), (0xB00, 0xB)):
+            event = NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                SYSTEM_DEFINED_EVENT, (0, 0), flags, 0, 0, None, AUX_CONTROL_SUBTYPE, (key << 16) | (state << 8), -1
+            )
+            post(event.CGEvent())
