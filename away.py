@@ -3,6 +3,7 @@ import logging
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -320,3 +321,55 @@ class StreamViewer:
         self.width = clamp_width(width)
         self.needs_keyframe = True
         self.sending = None
+
+
+SCREEN_RECORDING_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+
+
+class ScreenRecordingPermission:
+    def __init__(self):
+        self.requested = False
+
+    async def allowed(self):
+        try:
+            import Quartz
+
+            if Quartz.CGPreflightScreenCaptureAccess():
+                return True
+        except (ImportError, AttributeError):
+            return True
+        if not self.requested:
+            return False
+        try:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import Quartz, sys; sys.exit(0 if Quartz.CGPreflightScreenCaptureAccess() else 1)",
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            )
+            granted = await asyncio.wait_for(process.wait(), 10) == 0
+        except (OSError, asyncio.TimeoutError):
+            return False
+        if granted and os.environ.get("MAC_REMOTE_SERVICE"):
+            log.info("Screen Recording turned on; restarting so it takes effect")
+            asyncio.get_running_loop().call_later(0.5, os._exit, 0)
+        return False
+
+    def request(self):
+        if self.requested:
+            return
+        self.requested = True
+        log.warning("Screen Recording is off for Mac Remote; asking for it and opening System Settings")
+        try:
+            import Quartz
+
+            Quartz.CGRequestScreenCaptureAccess()
+        except (ImportError, AttributeError):
+            pass
+        subprocess.Popen(["open", SCREEN_RECORDING_SETTINGS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class AlwaysAllowed:
+    async def allowed(self):
+        return True
+
+    def request(self):
+        pass

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
-from away import KeepAwake, ScreenPreview, ScreenStream
+from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
 from security import (
@@ -121,12 +121,13 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
-def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER):
+def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER, screen_permission=None):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
     preview = ScreenPreview(preview_capture)
     stream = ScreenStream(stream_helper, preview)
+    screen_permission = screen_permission or ScreenRecordingPermission()
     background_tasks = set()
     failed_attempts = FailedAttempts()
 
@@ -179,6 +180,10 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
             preview.unsubscribe(connection)
             stream.unsubscribe(connection)
             if not message.get("enabled"):
+                return
+            if not await screen_permission.allowed():
+                screen_permission.request()
+                await connection.send_json({"type": "previewMode", "mode": "denied"})
                 return
             if message.get("video") and stream.available():
                 await connection.send_json({"type": "previewMode", "mode": "video"})
@@ -358,7 +363,7 @@ def main():
 
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None, None if arguments.dry_run else SCREEN_STREAM_HELPER)
+    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None, None if arguments.dry_run else SCREEN_STREAM_HELPER, AlwaysAllowed() if arguments.dry_run else None)
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,
