@@ -17,7 +17,8 @@ jobs:
           mkdir -p dist
           printf '%s\n' "$GITHUB_REF_NAME" > VERSION
           tar -czf dist/mac-remote.tar.gz VERSION \
-            server.py mac_input.py now_playing.py away.py deck.py security.py updates.py requirements.txt static \
+            server.py mac_input.py now_playing.py away.py deck.py security.py updates.py control.py webrtc.py \
+            requirements.txt requirements-webrtc.txt requirements-build.txt static \
             install.sh install.command uninstall.command show-link.command \
             launcher assets/MacRemote.icns README.md SECURITY.md LICENSE
           (cd dist && shasum -a 256 mac-remote.tar.gz > mac-remote.tar.gz.sha256)

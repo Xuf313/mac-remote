@@ -9,7 +9,6 @@ AGENT_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG_FILE="$HOME/Library/Logs/mac-remote.log"
 USER_DOMAIN="gui/$(id -u)"
 ADAPTER_COMMIT="9e9dcbe4f05e322a35e818c256b3e960c3a74f28"
-CMAKE_VERSION="4.4.5"
 BUNDLE_IDENTIFIER="io.github.xuf313.mac-remote"
 
 say() { printf '%s\n' "$*"; }
@@ -19,8 +18,9 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
-if ! command -v python3 >/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
-  say "Mac Remote needs Python 3.10 or newer. Install Apple's command line tools with: xcode-select --install"
+if ! command -v python3 >/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+  say "Mac Remote needs Python 3.11 or newer (python3 --version shows yours)."
+  say "Get it from https://www.python.org/downloads/macos/ or with Homebrew: brew install python"
   exit 1
 fi
 
@@ -48,11 +48,16 @@ fi
 
 cd "$PROJECT_DIR"
 say "Installing Mac Remote in ${PROJECT_DIR}..."
+if [ -x .venv/bin/python3 ] && ! .venv/bin/python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+  rm -rf .venv
+fi
 if [ ! -x .venv/bin/python3 ]; then
   python3 -m venv .venv
 fi
-.venv/bin/python3 -m pip install --quiet --upgrade pip
-.venv/bin/python3 -m pip install --quiet -r requirements.txt
+.venv/bin/python3 -m pip install --quiet --require-hashes -r requirements.txt
+if ! .venv/bin/python3 -m pip install --quiet --require-hashes -r requirements-webrtc.txt; then
+  say "Could not install WebRTC. Live Screen Preview will use its WebSocket stream instead."
+fi
 
 ADAPTER_DIR="vendor/mediaremote-adapter"
 if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$ADAPTER_DIR" rev-parse HEAD 2>/dev/null)" != "$ADAPTER_COMMIT" ]; then
@@ -62,7 +67,7 @@ if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$A
   if command -v git >/dev/null \
     && git clone --quiet https://github.com/ungive/mediaremote-adapter.git "$ADAPTER_DIR" \
     && git -C "$ADAPTER_DIR" checkout --quiet "$ADAPTER_COMMIT" \
-    && .venv/bin/python3 -m pip install --quiet "cmake==$CMAKE_VERSION" \
+    && .venv/bin/python3 -m pip install --quiet --require-hashes -r requirements-build.txt \
     && .venv/bin/cmake -S "$ADAPTER_DIR" -B "$ADAPTER_DIR/build" -DCMAKE_BUILD_TYPE=Release >/dev/null \
     && .venv/bin/cmake --build "$ADAPTER_DIR/build" --config Release >/dev/null; then
     say "Now Playing helper ready."

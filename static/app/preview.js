@@ -77,8 +77,10 @@ function updatePreviewTransport() {
   if (previewEnabled && wantVideoPreview() !== requestedVideoPreview) sendPreviewSubscription();
 }
 
-function setPreviewMode(mode) {
+function setPreviewMode(mode, webrtcOffered) {
   document.getElementById("preview-frame").classList.toggle("video", mode === "video");
+  if (mode === "video" && webrtcOffered) startRtc();
+  else if (typeof rtcPeer !== "undefined" && rtcPeer) stopRtc(true);
   document.getElementById("preview-denied").hidden = mode !== "denied";
   surface.classList.toggle("preview-blocked", mode === "denied");
   clearTimeout(previewPermissionTimer);

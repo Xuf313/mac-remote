@@ -86,7 +86,7 @@
 <div class="banner" id="slow-banner" hidden><div><b id="slow-banner-title">Slow connection</b><span>Trackpad works better at this delay.</span></div><button id="slow-banner-switch">Switch</button></div>
 
 <div class="surface" id="surface">
-  <div class="preview" id="preview"><div class="preview-frame" id="preview-frame"><img id="preview-image" alt=""><canvas id="preview-canvas"></canvas><span class="preview-cursor" id="preview-cursor"></span></div></div>
+  <div class="preview" id="preview"><div class="preview-frame" id="preview-frame"><img id="preview-image" alt=""><canvas id="preview-canvas"></canvas><video id="preview-video" playsinline muted autoplay disablepictureinpicture></video><span class="preview-cursor" id="preview-cursor"></span></div></div>
   <span class="preview-badge">Live screen</span>
   <button class="expand-button" id="expand-button" aria-label="Full screen preview"><svg class="glyph"><use href="#g-fullscreen"/></svg></button>
   <div class="preview-denied" id="preview-denied" hidden>Turn on <b>Mac Remote</b> in the Mac's System Settings → Privacy &amp; Security → Screen Recording. The preview starts by itself.</div>
@@ -235,6 +235,7 @@
 <script src="/app/settings.js"></script>
 <script src="/app/now-playing.js"></script>
 <script src="/app/deck.js"></script>
+<script src="/app/webrtc.js"></script>
 <script src="/app/viewer.js"></script>
 </body>
 </html>

@@ -156,7 +156,9 @@ function connect() {
         if (message.height > 0) previewLayer.style.setProperty("--screen-ratio", String(message.width / message.height));
       }
       if (message.type === "pong") recordRoundTrip(message.sent);
-      if (message.type === "previewMode") setPreviewMode(message.mode);
+      if (message.type === "previewMode") setPreviewMode(message.mode, message.webrtc);
+      if (message.type === "rtcAnswer") acceptRtcAnswer(message.sdp);
+      if (message.type === "rtcUnavailable") rtcUnavailable();
       if (message.type === "apps") renderAppList(message.names);
       if (message.type === "frontApp") renderQuitChoices(message.app);
       if (message.type === "findResults") renderFindResults(message.id, message.results);
@@ -168,6 +170,7 @@ function connect() {
     } catch {}
   };
   socket.onclose = () => {
+    if (typeof stopRtc === "function") stopRtc(false);
     setStatus(false);
     stopPinging();
     scheduleOffline();

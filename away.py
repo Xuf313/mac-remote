@@ -225,12 +225,16 @@ class ScreenStream:
         self.last_level_change = 0.0
         self.last_congestion = 0.0
         self.width = 0
+        self.rtc_sessions = {}
 
     def available(self):
         return not self.failed and self.helper_path is not None and Path(self.helper_path).exists()
 
     async def subscribe(self, connection, width):
-        self.viewers[connection] = StreamViewer(width)
+        if connection in self.viewers:
+            self.viewers[connection].width = clamp_width(width)
+        else:
+            self.viewers[connection] = StreamViewer(width)
         wanted = min(max(viewer.width for viewer in self.viewers.values()), STREAM_MAX_WIDTH_PIXELS)
         running = self.process is not None and self.process.returncode is None
         if running and wanted > self.width * STREAM_RESIZE_RATIO:
@@ -242,8 +246,29 @@ class ScreenStream:
             self.request_keyframe(force=True)
 
     def unsubscribe(self, connection):
+        self.detach_rtc(connection)
         if self.viewers.pop(connection, None) is not None and not self.viewers:
             self.stop()
+
+    def attach_rtc(self, connection, session):
+        self.detach_rtc(connection)
+        self.rtc_sessions[connection] = session
+
+    def detach_rtc(self, connection):
+        session = self.rtc_sessions.pop(connection, None)
+        if session is not None:
+            asyncio.create_task(session.close())
+            self.rtc_lost(connection)
+
+    def rtc_connected(self, connection):
+        self.request_keyframe(force=True)
+
+    def rtc_lost(self, connection):
+        viewer = self.viewers.get(connection)
+        if viewer is not None:
+            viewer.needs_keyframe, viewer.blocked = True, False
+            viewer.in_flight.clear()
+            self.request_keyframe(force=True)
 
     def command(self, text):
         if self.process is None or self.process.stdin is None:
@@ -302,6 +327,8 @@ class ScreenStream:
 
     async def start(self, width):
         self.width = min(width, STREAM_MAX_WIDTH_PIXELS)
+        for session in self.rtc_sessions.values():
+            session.needs_keyframe = True
         bit_rate, frame_rate = STREAM_QUALITY_LEVELS[self.level]
         try:
             self.process = await asyncio.create_subprocess_exec(
@@ -352,6 +379,10 @@ class ScreenStream:
         payload = VIDEO_KIND + struct.pack(">I", self.sequence) + body
         now = time.monotonic()
         for connection, viewer in list(self.viewers.items()):
+            session = self.rtc_sessions.get(connection)
+            if session is not None and session.connected:
+                session.push(key_frame, body[1:])
+                continue
             if viewer.blocked or (viewer.needs_keyframe and not key_frame):
                 continue
             if len(viewer.in_flight) >= STREAM_DROP_FRAMES or sum(size for _, size in viewer.in_flight.values()) >= STREAM_DROP_BYTES:

@@ -2,7 +2,7 @@ name: Check macOS build
 
 on:
   push:
-    paths: ["launcher/**", "install.sh", "deck.py", "server.py", "control.py", ".github/workflows/check-macos.yml"]
+    paths: ["launcher/**", "install.sh", "*.py", "requirements*.txt", ".github/workflows/check-macos.yml"]
   workflow_dispatch:
 
 permissions:
@@ -47,8 +47,12 @@ jobs:
           cat stream.log
       - name: Front app lookup
         run: |
+          python3 --version
           python3 -m venv .venv
-          .venv/bin/pip install --quiet pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1
+          .venv/bin/pip install --quiet --require-hashes -r requirements.txt
+          .venv/bin/pip install --quiet --require-hashes -r requirements-webrtc.txt
+          .venv/bin/pip install --quiet --require-hashes -r requirements-build.txt
+          .venv/bin/python3 -c "import aiortc, av, Quartz, AppKit, HIServices; print('locked packages import fine')"
           open -a TextEdit || true
           sleep 3
           echo "lsappinfo front: $(lsappinfo front)"
@@ -75,3 +79,11 @@ jobs:
           print("shortcuts pressed:", pressed, "|", quit_name, "running:", quit_running, "|", other_name, "running:", other_running)
           assert not pressed and not quit_running and other_running
           PY
+      - name: Server starts with the locked packages and answers
+        run: |
+          .venv/bin/python3 server.py --dry-run --port 8555 > server.log 2>&1 &
+          sleep 8
+          curl -sk -o /dev/null -w "page: %{http_code}\n" https://localhost:8555/
+          curl -sk -o /dev/null -w "socket without code: %{http_code}\n" https://localhost:8555/ws
+          .venv/bin/python3 -c "import webrtc; print('webrtc available:', webrtc.available())"
+          cat server.log | grep -v token= | tail -5

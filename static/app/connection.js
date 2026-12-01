@@ -39,6 +39,7 @@ function startPinging() {
 }
 
 function dropConnection() {
+  if (typeof stopRtc === "function") stopRtc(false);
   const staleSocket = socket;
   socket = null;
   if (staleSocket) {

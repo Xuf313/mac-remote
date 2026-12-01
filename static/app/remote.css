@@ -201,6 +201,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .preview-frame img, .preview-frame canvas { display: block; width: 100%; height: 100%; }
 .preview-frame canvas, .preview-frame.video img, .preview-frame.video .preview-cursor { display: none !important; }
 .preview-frame.video canvas { display: block !important; }
+.preview-frame video { display: none; width: 100%; height: 100%; object-fit: fill; background: #000; }
+.preview-frame.rtc video { display: block !important; }
+.preview-frame.rtc canvas, .preview-frame.rtc img, .preview-frame.rtc .preview-cursor { display: none !important; }
 .preview-cursor { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 4px rgba(0, 0, 0, .4); display: none; }
 .surface.has-preview .preview.loaded { opacity: 1; }
 .surface.preview-showing .touch-title, .surface.preview-showing .touch-hint, .surface.preview-blocked .touch-title, .surface.preview-blocked .touch-hint, .surface.preview-blocked .preview-badge { opacity: 0; }

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
+import webrtc
 from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
@@ -40,6 +41,7 @@ ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
 APP_FILES_DIR = BASE_DIR / "static" / "app"
 SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
+MAX_SDP_CHARACTERS = 20000
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
@@ -209,20 +211,40 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         elif kind == "keepAwake":
             await keep_awake.set_requested(connection, bool(message.get("enabled")))
         elif kind == "preview":
-            preview.unsubscribe(connection)
-            stream.unsubscribe(connection)
             if not message.get("enabled"):
+                preview.unsubscribe(connection)
+                stream.unsubscribe(connection)
                 return
             if not await screen_permission.allowed():
+                preview.unsubscribe(connection)
+                stream.unsubscribe(connection)
                 screen_permission.request()
                 await connection.send_json({"type": "previewMode", "mode": "denied"})
                 return
             if message.get("video") and stream.available():
-                await connection.send_json({"type": "previewMode", "mode": "video"})
+                preview.unsubscribe(connection)
+                await connection.send_json({"type": "previewMode", "mode": "video", "webrtc": webrtc.available()})
                 await stream.subscribe(connection, message.get("width"))
             else:
+                stream.unsubscribe(connection)
                 await connection.send_json({"type": "previewMode", "mode": "pictures"})
                 preview.subscribe(connection, message.get("width"))
+        elif kind == "rtcOffer":
+            if connection not in stream.viewers or not webrtc.available():
+                await connection.send_json({"type": "rtcUnavailable"})
+                return
+            session = webrtc.RtcSession(stream, connection)
+            stream.attach_rtc(connection, session)
+            try:
+                answer = await session.answer(str(message.get("sdp", ""))[:MAX_SDP_CHARACTERS])
+            except Exception:
+                log.exception("WebRTC setup failed")
+                stream.detach_rtc(connection)
+                await connection.send_json({"type": "rtcUnavailable"})
+                return
+            await connection.send_json({"type": "rtcAnswer", "sdp": answer})
+        elif kind == "rtcClose":
+            stream.detach_rtc(connection)
         elif kind == "previewReady":
             preview.request(connection, message.get("width"))
         elif kind == "previewKeyframe":
@@ -301,7 +323,10 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                     await announce_update(updater.summary())
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
-                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe", "videoAck"):
+                elif message["type"] == "rtcOffer":
+                    background_tasks.add(asyncio.create_task(handle_away_message(connection, message)))
+                    background_tasks.difference_update({task for task in background_tasks if task.done()})
+                elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe", "videoAck", "rtcClose"):
                     await handle_away_message(connection, message)
                 else:
                     handlers[message["type"]](message)
