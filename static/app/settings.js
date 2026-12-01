@@ -149,9 +149,12 @@ function renderAbout(about) {
   updateButton.hidden = !about.canUpdate;
   updateButton.disabled = about.updating;
   updateButton.textContent = about.updating ? "Updating…" : "Update";
-  footer.textContent = about.canUpdate
-    ? "Updating takes about a minute. The remote reconnects by itself; your settings and link stay the same."
-    : "This copy was installed from a folder. Update it with git pull, then double-click install.command.";
+  footer.textContent = !about.canUpdate
+    ? "This copy was installed from a folder. Update it with git pull, then double-click install.command."
+    : about.failed
+      ? "The last update didn't finish. Try again, or see ~/Library/Logs/mac-remote.log on the Mac."
+      : "Updating takes about a minute. The remote reconnects by itself; your settings and link stay the same.";
+  if (about.failed && !about.updating) updateButton.textContent = "Try Again";
   document.getElementById("settings-button").classList.toggle("badged", !about.updating);
 }
 

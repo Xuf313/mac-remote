@@ -3,13 +3,15 @@ import logging
 import os
 import plistlib
 import re
+import sys
 from pathlib import Path
 
 REPOSITORY = "Xuf313/mac-remote"
 LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 INSTALLER_URL = f"https://github.com/{REPOSITORY}/releases/download/{{version}}/install.sh"
-FIRST_CHECK_DELAY_SECONDS = 60
+FIRST_CHECK_DELAY_SECONDS = 10
 CHECK_INTERVAL_SECONDS = 6 * 60 * 60
+UPDATE_TIMEOUT_SECONDS = 4 * 60
 VERSION_PATTERN = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 UPDATE_LABEL = "com.mac-remote.update"
 INSTALLED_APP_DIR = Path.home() / "Library" / "Application Support" / "Mac Remote" / "app"
@@ -38,7 +40,9 @@ class Updater:
         self.current = self.read_version()
         self.latest = None
         self.updating = False
+        self.failed = None
         self.check_task = None
+        self.watch_task = None
 
     def read_version(self):
         try:
@@ -60,6 +64,7 @@ class Updater:
             "latest": self.latest if self.update_available() else None,
             "canUpdate": self.can_update(),
             "updating": self.updating,
+            "failed": self.failed,
         }
 
     def start(self):
@@ -96,6 +101,7 @@ class Updater:
         if self.updating or not self.can_update() or not self.update_available():
             return False
         self.updating = True
+        self.failed = None
         version = self.latest
         log.info("Updating to %s", version)
         script = 'set -o pipefail; curl -fsSL "$MAC_REMOTE_INSTALLER_URL" | bash'
@@ -106,6 +112,7 @@ class Updater:
                 "MAC_REMOTE_VERSION": version,
                 "MAC_REMOTE_INSTALLER_URL": INSTALLER_URL.format(version=version),
                 "MAC_REMOTE_UPDATE": "1",
+                "MAC_REMOTE_PYTHON": os.path.realpath(sys.executable),
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
             },
             "RunAtLoad": True,
@@ -120,4 +127,14 @@ class Updater:
             log.warning("Could not start the update")
             self.updating = False
             return False
+        self.watch_task = asyncio.create_task(self.give_up_later(version))
         return True
+
+    async def give_up_later(self, version):
+        await asyncio.sleep(UPDATE_TIMEOUT_SECONDS)
+        if not self.updating:
+            return
+        self.updating = False
+        self.failed = version
+        log.warning("Update to %s didn't finish; the lines above in this log say why", version)
+        await self.on_update_found(self.summary())

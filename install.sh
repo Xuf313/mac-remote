@@ -18,7 +18,17 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
-if ! command -v python3 >/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+PYTHON=""
+for candidate in "${MAC_REMOTE_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 \
+  /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+  "$HOME/miniconda3/bin/python3" "$HOME/anaconda3/bin/python3" "$HOME/miniforge3/bin/python3" "$HOME/.pyenv/shims/python3"; do
+  if [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 \
+    && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    PYTHON="$candidate"
+    break
+  fi
+done
+if [ -z "$PYTHON" ]; then
   say "Mac Remote needs Python 3.11 or newer (python3 --version shows yours)."
   say "Get it from https://www.python.org/downloads/macos/ or with Homebrew: brew install python"
   exit 1
@@ -52,7 +62,7 @@ if [ -x .venv/bin/python3 ] && ! .venv/bin/python3 -c 'import sys; sys.exit(sys.
   rm -rf .venv
 fi
 if [ ! -x .venv/bin/python3 ]; then
-  python3 -m venv .venv
+  "$PYTHON" -m venv .venv
 fi
 .venv/bin/python3 -m pip install --quiet --require-hashes -r requirements.txt
 if ! .venv/bin/python3 -m pip install --quiet --require-hashes -r requirements-webrtc.txt; then
