@@ -3,7 +3,7 @@ const pageDotsElement = document.getElementById("page-dots");
 const actionTitle = document.getElementById("action-title");
 const actionBody = document.getElementById("action-body");
 const SWIPE_DISTANCE_PX = 40;
-const PAGE_NAMES = { remote: "Remote", deck: "Actions", custom: "My Buttons" };
+const PAGE_NAMES = { remote: "Remote", deck: "Actions" };
 const pageElements = Object.fromEntries([...pagesTrack.children].map(element => [element.dataset.pageId, element]));
 let pageOrder = readList("pageOrder", Object.keys(pageElements));
 let hiddenPages = readList("hiddenPages", []);
@@ -87,15 +87,15 @@ document.getElementById("page-settings").addEventListener("click", event => {
 function startPageSwipe(event) {
   const touch = event.touches[0];
   const startedOnRemoteKey = currentPageId() === "remote" && event.target.closest("button") && !event.target.closest("#page-dots");
-  const arrangingButtons = currentPageId() === "custom" && typeof customEditing !== "undefined" && customEditing && !event.target.closest("#page-dots");
-  pageSwipe = startedOnRemoteKey || arrangingButtons || event.touches.length > 1 ? null : { x: touch.clientX, y: touch.clientY };
+  const arrangingButtons = typeof customizing !== "undefined" && customizing && Boolean(event.target.closest(".deck-tile"));
+  pageSwipe = startedOnRemoteKey || arrangingButtons || event.touches.length > 1 ? null : { x: touchX(touch), y: touchY(touch) };
 }
 
 function movePageSwipe(event) {
   if (!pageSwipe) return;
   const touch = event.touches[0];
-  const deltaX = touch.clientX - pageSwipe.x;
-  const deltaY = touch.clientY - pageSwipe.y;
+  const deltaX = touchX(touch) - pageSwipe.x;
+  const deltaY = touchY(touch) - pageSwipe.y;
   if (Math.abs(deltaX) > SWIPE_DISTANCE_PX && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
     const nextPage = deltaX < 0 ? Math.min(visiblePageIds.length - 1, currentPage + 1) : Math.max(0, currentPage - 1);
     if (nextPage !== currentPage) {
@@ -148,8 +148,6 @@ function listButton(attributes, title, detail) {
 
 const LONG_PRESS_MS = 550;
 const pinGlyph = '<svg class="glyph"><use href="#g-pin"/></svg>';
-let pinnedApp = readText("pinnedApp");
-let pinnedSite = readText("pinnedSite");
 
 function readText(key) {
   try { return localStorage.getItem(key) || ""; } catch { return ""; }
@@ -201,38 +199,6 @@ function showTileIcon(tile, sources, letter) {
   tryNext();
 }
 
-function renderPinnedTiles() {
-  const appTile = document.querySelector('[data-deck="openApp"]');
-  const siteTile = document.querySelector('[data-deck="openWebsite"]');
-  appTile.classList.toggle("pinned", Boolean(pinnedApp));
-  siteTile.classList.toggle("pinned", Boolean(pinnedSite));
-  if (pinnedApp) {
-    appTile.innerHTML = `<img class="tile-icon" alt=""><span>${escapeText(pinnedApp)}</span><svg class="pin-badge glyph"><use href="#g-pin"/></svg>`;
-    showTileIcon(appTile, tileIconSources("app", pinnedApp), pinnedApp);
-  } else {
-    appTile.innerHTML = '<svg class="glyph"><use href="#g-apps"/></svg><span>Open App</span>';
-  }
-  if (pinnedSite) {
-    const label = isSearchAddress(pinnedSite) ? siteLabel(pinnedSite) : siteHost(pinnedSite);
-    siteTile.innerHTML = `<img class="tile-icon" alt=""><span>${escapeText(label)}</span><svg class="pin-badge glyph"><use href="#g-pin"/></svg>`;
-    showTileIcon(siteTile, tileIconSources("site", pinnedSite), label);
-  } else {
-    siteTile.innerHTML = '<svg class="glyph"><use href="#g-globe"/></svg><span>Open Website</span>';
-  }
-}
-
-function setPinnedApp(name) {
-  pinnedApp = name;
-  writeText("pinnedApp", name);
-  renderPinnedTiles();
-}
-
-function setPinnedSite(address) {
-  pinnedSite = address;
-  writeText("pinnedSite", address);
-  renderPinnedTiles();
-}
-
 function renderAppList(names) {
   installedApps = names || [];
   const list = document.getElementById("app-list");
@@ -241,9 +207,9 @@ function renderAppList(names) {
   const recent = readRecent("recentApps").filter(name => installedApps.includes(name));
   const matching = installedApps.filter(name => name.toLowerCase().includes(query));
   const ordered = query ? matching : [...recent, ...installedApps.filter(name => !recent.includes(name))];
-  const pinnedFirst = !query && pinnedApp && installedApps.includes(pinnedApp) ? [pinnedApp, ...ordered.filter(name => name !== pinnedApp)] : ordered;
+  const pinnedFirst = ordered;
   list.innerHTML = pinnedFirst.length
-    ? pinnedFirst.map(name => pickRow("app", name, name, name === pinnedApp ? "Pinned to the tile" : !query && recent.includes(name) ? "Recent" : "", name === pinnedApp)).join("")
+    ? pinnedFirst.map(name => pickRow("app", name, name, deckHasButton("app", name) ? "On the Actions page" : !query && recent.includes(name) ? "Recent" : "", deckHasButton("app", name))).join("")
     : `<p class="empty-note">${installedApps.length ? "No matching apps" : "Loading apps…"}</p>`;
 }
 
@@ -255,7 +221,7 @@ function openAppSheet() {
     const pin = event.target.closest("[data-pin-app]");
     if (pin) {
       haptic();
-      setPinnedApp(pin.dataset.pinApp === pinnedApp ? "" : pin.dataset.pinApp);
+      toggleDeckButton("app", pin.dataset.pinApp);
       renderAppList(installedApps);
       return;
     }
@@ -288,13 +254,13 @@ function renderSiteList() {
   const list = document.getElementById("site-list");
   if (!list) return;
   const recent = readRecent("recentSites");
-  const sites = pinnedSite ? [pinnedSite, ...recent.filter(site => site !== pinnedSite)] : recent;
-  list.innerHTML = sites.map(site => pickRow("site", site, siteLabel(site), site === pinnedSite ? "Pinned to the tile" : "", site === pinnedSite)).join("");
+  const sites = recent;
+  list.innerHTML = sites.map(site => pickRow("site", site, siteLabel(site), deckHasButton("website", site) ? "On the Actions page" : "", deckHasButton("website", site))).join("");
   document.getElementById("site-list-label").hidden = sites.length === 0;
 }
 
 function openWebsiteSheet() {
-  openActionSheet("Open Website", `<form class="field-row" id="site-form" novalidate><input class="field" id="site-input" type="text" inputmode="url" placeholder="Website or search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form><p class="list-label" id="site-list-label">Recent · tap the pin to keep one on the tile</p><div class="list" id="site-list"></div>`);
+  openActionSheet("Open Website", `<form class="field-row" id="site-form" novalidate><input class="field" id="site-input" type="text" inputmode="url" placeholder="Website or search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form><p class="list-label" id="site-list-label">Recent · tap the pin to add one to the Actions page</p><div class="list" id="site-list"></div>`);
   renderSiteList();
   const openSite = address => {
     if (!address) return;
@@ -310,7 +276,7 @@ function openWebsiteSheet() {
     const pin = event.target.closest("[data-pin-site]");
     if (pin) {
       haptic();
-      setPinnedSite(pin.dataset.pinSite === pinnedSite ? "" : pin.dataset.pinSite);
+      toggleDeckButton("website", pin.dataset.pinSite);
       renderSiteList();
       return;
     }
@@ -372,65 +338,6 @@ function openFindSheet() {
   input.focus();
 }
 
-const deckActions = {
-  screenshot: () => send({ type: "shortcut", name: "screenshot" }),
-  record: () => send({ type: "shortcut", name: "record_screen" }),
-  stopRecording: () => send({ type: "shortcut", name: "stop_recording" }),
-  missionControl: () => deckAction("missionControl"),
-  showDesktop: () => deckAction("showDesktop"),
-  find: openFindSheet,
-  openApp: () => {
-    if (!pinnedApp) { openAppSheet(); return; }
-    deckAction("openApp", { name: pinnedApp });
-    rememberRecent("recentApps", pinnedApp);
-  },
-  openWebsite: () => {
-    if (!pinnedSite) { openWebsiteSheet(); return; }
-    deckAction("openUrl", { url: pinnedSite });
-    rememberRecent("recentSites", pinnedSite);
-  },
-  quit: openQuitSheet,
-};
-
-document.getElementById("quit-key-button").addEventListener("click", () => {
-  haptic();
-  openQuitSheet();
-});
-
-const longPressSheets = { openApp: openAppSheet, openWebsite: openWebsiteSheet };
-
-document.querySelectorAll("[data-deck]").forEach(tile => {
-  let longPressTimer = null;
-  let longPressed = false;
-  const endPress = () => {
-    tile.classList.remove("pressed");
-    clearTimeout(longPressTimer);
-  };
-  tile.addEventListener("pointerdown", () => {
-    tile.classList.add("pressed");
-    longPressed = false;
-    const sheet = longPressSheets[tile.dataset.deck];
-    if (sheet) {
-      longPressTimer = setTimeout(() => {
-        longPressed = true;
-        haptic();
-      }, LONG_PRESS_MS);
-    }
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(type => tile.addEventListener(type, endPress));
-  tile.addEventListener("contextmenu", event => event.preventDefault());
-  tile.addEventListener("click", () => {
-    if (longPressed) {
-      longPressed = false;
-      longPressSheets[tile.dataset.deck]();
-      return;
-    }
-    haptic();
-    deckActions[tile.dataset.deck]();
-  });
-});
-
-renderPinnedTiles();
 
 applyPageLayout();
 setMode(mode);

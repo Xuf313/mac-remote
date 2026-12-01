@@ -43,6 +43,7 @@ function openViewer() {
   viewerOffsetY = 0;
   viewerStage.appendChild(previewFrame);
   viewer.hidden = false;
+  applyRotationLock();
   refreshPadState();
   requestAnimationFrame(applyViewerTransform);
   if (previewEnabled) sendPreviewSubscription();
@@ -52,6 +53,7 @@ function closeViewer() {
   if (!viewerOpen) return;
   viewerOpen = false;
   viewer.hidden = true;
+  applyRotationLock();
   previewFrame.style.transform = "";
   previewLayer.appendChild(previewFrame);
   keyboardInput.blur();

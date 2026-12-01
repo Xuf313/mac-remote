@@ -25,7 +25,6 @@ const lockSwitch = document.getElementById("lock-switch");
 const naturalSwitch = document.getElementById("natural-switch");
 const speedSlider = document.getElementById("speed");
 const keyboardInput = document.getElementById("keyboard-input");
-const keyboardButton = document.getElementById("keyboard-button");
 const hapticLabel = document.getElementById("haptic-label");
 const startScreen = document.getElementById("start");
 const startMessage = document.getElementById("start-message");
@@ -225,6 +224,7 @@ function trackpadGain(fingerSpeed) {
 
 function pointerActive() {
   if (typeof viewerOpen !== "undefined" && viewerOpen) return false;
+  if (typeof customizing !== "undefined" && customizing) return false;
   if (padTouch && padTouch.scrolling) return false;
   if (aimingFromDrag) return mode === "point";
   return mode === "point" && (aimingFromPad || pointerLocked);
@@ -277,8 +277,8 @@ function centroidOf(touchList) {
   let sumX = 0;
   let sumY = 0;
   for (const touch of touchList) {
-    sumX += touch.clientX;
-    sumY += touch.clientY;
+    sumX += touchX(touch);
+    sumY += touchY(touch);
   }
   return { x: sumX / touchList.length, y: sumY / touchList.length };
 }
@@ -307,10 +307,10 @@ pad.addEventListener("touchstart", event => {
   showRipple(touch);
   padTouch = {
     identifier: touch.identifier,
-    startX: touch.clientX,
-    startY: touch.clientY,
-    lastX: touch.clientX,
-    lastY: touch.clientY,
+    startX: touchX(touch),
+    startY: touchY(touch),
+    lastX: touchX(touch),
+    lastY: touchY(touch),
     lastTime: performance.now(),
     startTime: performance.now(),
     fingers,
@@ -348,16 +348,16 @@ function handleTrackpadMove(event) {
   const touch = findTouch(event.targetTouches, padTouch.identifier);
   if (!touch || padTouch.scrolling) return;
   const now = performance.now();
-  const deltaX = touch.clientX - padTouch.lastX;
-  const deltaY = touch.clientY - padTouch.lastY;
+  const deltaX = touchX(touch) - padTouch.lastX;
+  const deltaY = touchY(touch) - padTouch.lastY;
   const fingerSpeed = Math.hypot(deltaX, deltaY) / Math.max(now - padTouch.lastTime, 1);
-  if (Math.hypot(touch.clientX - padTouch.startX, touch.clientY - padTouch.startY) > TAP_MAX_TRAVEL_PX) padTouch.moved = true;
+  if (Math.hypot(touchX(touch) - padTouch.startX, touchY(touch) - padTouch.startY) > TAP_MAX_TRAVEL_PX) padTouch.moved = true;
   const gain = trackpadGain(fingerSpeed);
   pendingX += deltaX * gain;
   pendingY += deltaY * gain;
   flushMovement();
-  padTouch.lastX = touch.clientX;
-  padTouch.lastY = touch.clientY;
+  padTouch.lastX = touchX(touch);
+  padTouch.lastY = touchY(touch);
   padTouch.lastTime = now;
 }
 
@@ -371,15 +371,15 @@ pad.addEventListener("touchmove", event => {
   if (aimingFromPad) return;
   const touch = findTouch(event.targetTouches, padTouch.identifier);
   if (!touch) return;
-  const travel = Math.hypot(touch.clientX - padTouch.startX, touch.clientY - padTouch.startY);
+  const travel = Math.hypot(touchX(touch) - padTouch.startX, touchY(touch) - padTouch.startY);
   if (!padTouch.scrolling && travel > TAP_MAX_TRAVEL_PX) {
     padTouch.scrolling = true;
     clearTimeout(aimTimer);
     refreshPadState();
   }
-  if (padTouch.scrolling) sendScroll(touch.clientX - padTouch.lastX, touch.clientY - padTouch.lastY);
-  padTouch.lastX = touch.clientX;
-  padTouch.lastY = touch.clientY;
+  if (padTouch.scrolling) sendScroll(touchX(touch) - padTouch.lastX, touchY(touch) - padTouch.lastY);
+  padTouch.lastX = touchX(touch);
+  padTouch.lastY = touchY(touch);
 }, { passive: false });
 
 function endPadTouch(event) {
@@ -451,19 +451,17 @@ document.querySelectorAll("[data-media]").forEach(element => {
   bindAction(element, () => send({ type: "media", name: element.dataset.media }));
 });
 
-bindPress(document.getElementById("right-click-button"), () => send({ type: "click", button: "right", clickState: 1 }));
-
-bindPress(document.getElementById("drag-button"), () => {
+function startHoldDrag() {
   send({ type: "button", button: "left", pressed: true });
   aimingFromDrag = true;
   refreshPadState();
-}, () => {
+}
+
+function endHoldDrag() {
   send({ type: "button", button: "left", pressed: false });
   aimingFromDrag = false;
   refreshPadState();
-});
-
-bindPress(document.getElementById("center-button"), () => send({ type: "center" }));
+}
 
 function setPointerLocked(locked) {
   pointerLocked = locked;
@@ -474,3 +472,19 @@ function setPointerLocked(locked) {
 
 bindPress(lockButton, () => setPointerLocked(!pointerLocked));
 lockSwitch.addEventListener("click", () => { haptic(); setPointerLocked(!pointerLocked); });
+
+function touchX(touch) {
+  const [x] = contentPoint(touch.clientX, touch.clientY);
+  return x;
+}
+
+function touchY(touch) {
+  const [, y] = contentPoint(touch.clientX, touch.clientY);
+  return y;
+}
+
+function contentPoint(x, y) {
+  if (typeof lockedRotationDegrees === "undefined" || !lockedRotationDegrees) return [x, y];
+  const radians = -lockedRotationDegrees * Math.PI / 180;
+  return [x * Math.cos(radians) - y * Math.sin(radians), x * Math.sin(radians) + y * Math.cos(radians)];
+}

@@ -70,12 +70,17 @@ speedSlider.addEventListener("input", () => {
 });
 
 keyboardInput.value = KEYBOARD_SENTINEL;
-keyboardButton.addEventListener("click", () => {
+function toggleKeyboard() {
   if (document.activeElement === keyboardInput) keyboardInput.blur();
   else keyboardInput.focus();
-});
-keyboardInput.addEventListener("focus", () => keyboardButton.classList.add("active"));
-keyboardInput.addEventListener("blur", () => keyboardButton.classList.remove("active"));
+}
+
+function markKeyboardButtons(active) {
+  document.querySelectorAll('[data-builtin="keyboard"]').forEach(element => element.classList.toggle("active", active));
+}
+
+keyboardInput.addEventListener("focus", () => markKeyboardButtons(true));
+keyboardInput.addEventListener("blur", () => markKeyboardButtons(false));
 keyboardInput.addEventListener("beforeinput", event => {
   event.preventDefault();
   if (event.inputType === "deleteContentBackward") {

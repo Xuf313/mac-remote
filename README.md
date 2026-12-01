@@ -99,19 +99,30 @@ go back:
 | Record Screen / Stop Recording | ⌘⇧5 recording toolbar (click Record with the pointer) / ⌃⌘Esc |
 | Mission Control / Show Desktop | Asks the Dock directly, like the Mission Control key |
 | Find in Finder | Type a name; results from Spotlight appear on the phone, tap one to show it in Finder |
-| Open App | Pick from the Mac's apps (search, recent first). Tap the pin to put one on the tile with its icon; tap opens it, long-press changes it |
-| Open Website | Type an address or a search (recent list below). Pin one to show its icon on the tile; long-press changes it |
+| Open App | Pick from the Mac's apps (search, recent first); the pin adds that app as its own button |
+| Open Website | Type an address or a search (recent list below); the pin adds that site as its own button |
 | Quit | Shows the app in front: quit it, or close its window |
 
-## Third page (My Buttons) and page order
+## Customize every button
 
-Tap **Add Button** to make a button that presses any keyboard shortcut (⌃ ⌥ ⇧ ⌘ with a letter, number, arrow, F-key…),
-opens an app or website, types a text snippet (optionally pressing Return), runs one of your Mac's **Shortcuts**, or
-does a media or Mac action (Mission Control, Show Desktop, screenshots, Lock Screen…). Give it a name, an icon and a
-colour. **Edit** makes the buttons wiggle: drag one to move it, tap − to delete, tap a button to change it (with
-**Try It**). Buttons are saved on the iPhone.
+Settings (•••) → **Customize Buttons** (or **Edit** on the Actions page). Everything wiggles; tap any button in the bar,
+the round keys or the Actions page to change what it does, its name, icon and colour, with **Try It** to test:
 
-Settings (•••) → **Pages**: change the order of Remote, Actions and My Buttons with the arrows, or turn a page off.
+- **Remote Action:** any built-in (Esc, Return, Full Screen, back/forward, tabs, desktops, Close, Quit, Keyboard, Center,
+  Right Click, Hold to Drag, Mission Control, Show Desktop, Screenshot, Record, Lock Screen, Find in Finder, or Open
+  App / Open Website that ask each time)
+- **Open App** / **Open Website:** a specific app or site, shown with its own icon
+- **Keyboard Shortcut:** ⌃ ⌥ ⇧ ⌘ with any letter, number, arrow, F-key or symbol
+- **Type Text** (optionally pressing Return), **Run a Mac Shortcut** (from the Shortcuts app), **Media & Volume**
+
+The Actions page also lets you **Add Button**, drag buttons to rearrange them, and tap − to delete. In the Open App and
+Open Website lists, the pin adds that app or site to the Actions page. Bar and round-key buttons have **Reset to
+Default**; Settings → **Reset All Buttons** restores everything. Buttons are saved on the iPhone.
+
+Settings → **Pages**: change the order of the Remote and Actions pages, or turn one off.
+
+The remote stays upright when you turn the iPhone sideways (iOS doesn't let web apps lock rotation, so it turns itself
+back); only the full-screen preview rotates.
 
 ## Away from home (Tailscale)
 
