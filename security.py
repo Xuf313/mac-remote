@@ -2,6 +2,7 @@ import datetime
 import ipaddress
 import json
 import logging
+import re
 import secrets
 import shutil
 import subprocess
@@ -13,7 +14,14 @@ LEAF_VALID_DAYS = 800
 RENEW_BEFORE_DAYS = 30
 PRIVATE_NETWORKS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "fc00::/7", "fe80::/10", "::1/128"]
 PERMITTED_DOMAINS = ["local", "localhost", "ts.net"]
-TAILSCALE_COMMANDS = ["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"]
+TAILSCALE_COMMANDS = [
+    "tailscale",
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/usr/local/bin/tailscale",
+]
+TAILSCALE_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+INTERFACE_ADDRESS = re.compile(r"^\s*inet (\d+\.\d+\.\d+\.\d+)", re.MULTILINE)
 FAILED_ATTEMPT_LIMIT = 20
 FAILED_ATTEMPT_WINDOW_SECONDS = 600
 MAX_TEXT_CHARACTERS = 1000
@@ -35,8 +43,19 @@ def tailscale_identity():
             continue
         dns_name = (own_device.get("DNSName") or "").rstrip(".")
         names = [dns_name, dns_name.split(".")[0]] if dns_name else []
-        return [name for name in names if name], list(own_device.get("TailscaleIPs") or [])
-    return [], []
+        addresses = [address for address in own_device.get("TailscaleIPs") or [] if ":" not in address]
+        if addresses:
+            return [name for name in names if name], addresses
+    return [], tailscale_interface_addresses()
+
+
+def tailscale_interface_addresses():
+    try:
+        output = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = [address for address in INTERFACE_ADDRESS.findall(output) if ipaddress.ip_address(address) in TAILSCALE_NETWORK]
+    return sorted(set(found))
 
 
 def write_private(path, data):

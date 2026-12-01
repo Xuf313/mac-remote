@@ -42,6 +42,7 @@ INDEX_FILE = BASE_DIR / "static" / "index.html"
 APP_FILES_DIR = BASE_DIR / "static" / "app"
 SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
 MAX_SDP_CHARACTERS = 20000
+TAILSCALE_CHECK_SECONDS = 60
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
@@ -375,6 +376,21 @@ def print_qr(url):
     code.print_ascii(invert=True)
 
 
+def restart_when_tailscale_changes(known_addresses):
+    async def start_watching(app):
+        async def watch():
+            while True:
+                await asyncio.sleep(TAILSCALE_CHECK_SECONDS)
+                _, addresses = await asyncio.to_thread(tailscale_identity)
+                if sorted(addresses) != sorted(known_addresses):
+                    log.info("Tailscale address changed (%s), restarting to add its link", ", ".join(addresses) or "none")
+                    os._exit(0)
+
+        app["tailscale_watch"] = asyncio.create_task(watch())
+
+    return start_watching
+
+
 def restart_when_accessibility_granted(accessibility_granted):
     async def start_watching(app):
         async def watch():
@@ -427,6 +443,8 @@ def main():
         return
 
     app_startup_tasks = []
+    if running_as_service:
+        app_startup_tasks.append(restart_when_tailscale_changes(tailscale_ips))
     if arguments.dry_run:
         controller = DryRunInput()
         deck = DryRunDeck()
