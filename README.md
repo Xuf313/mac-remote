@@ -12,21 +12,27 @@ On the Mac, open Terminal and paste:
 curl -fsSL https://github.com/Xuf313/mac-remote/releases/latest/download/install.sh | bash
 ```
 
-It downloads only the app (about 200 KB, checked against a published SHA-256), installs it in
-`~/Library/Application Support/Mac Remote`, and makes it start by itself at every login. Run the same line again to update;
-your settings and access code are kept. Needs macOS with Python 3.10+ (`xcode-select --install` if it's missing).
+It downloads only the app (checked against a published SHA-256; every Python package is checked against a locked
+checksum), installs it in `~/Library/Application Support/Mac Remote`, and makes it start by itself at every login.
+Needs macOS 12.3+, Python 3.11+ ([python.org](https://www.python.org/downloads/macos/) or `brew install python`) and
+Apple's command line tools (`xcode-select --install`).
 
 Then:
 
 1. System Settings → Privacy & Security → **Accessibility** opens. Turn on **Mac Remote** (it has a black remote icon).
-2. On the iPhone (same Wi-Fi), scan the QR code in Terminal, or open the printed `https://…:8443/?token=…` link in Safari.
+2. On the iPhone (same Wi-Fi), scan the QR code (Terminal, or the remote icon in the menu bar → **Show Link and QR
+   Code**) and open the link in Safari.
 3. Safari warns about the certificate: **Show Details → visit this website → Visit Website**. Do this first
    connection on your own home Wi-Fi. If the warning appears again later without you reinstalling, don't continue.
 4. Tap **Continue → Allow** motion access, then **Share → Add to Home Screen**.
 
 From then on just tap the Home Screen icon.
 
-- Link again: `~/Applications/Mac Remote/show-link.command`
+- **Menu bar:** the remote icon shows whether it's on and how many iPhones are connected, the link and QR code,
+  whether Accessibility and Screen Recording are on (with a shortcut to fix them), updates, Pause and Quit.
+- **Updates:** Settings (•••) on the iPhone shows the version and an **Update** button when a new release is out
+  (also in the menu bar). It installs in about a minute; the remote reconnects and reloads by itself.
+- Link again: menu bar → Show Link and QR Code, or `~/Applications/Mac Remote/show-link.command`
 - Remove everything: `~/Applications/Mac Remote/uninstall.command`
 - New access code (if you shared the link): `cd "$HOME/Library/Application Support/Mac Remote/app" && .venv/bin/python3 server.py --reset-token && launchctl kickstart -k gui/$(id -u)/com.mac-remote.server`
 - Log: `~/Library/Logs/mac-remote.log`
@@ -40,6 +46,8 @@ Anyone with your link can control your Mac. Read [SECURITY.md](SECURITY.md) for 
 
 Double-click **install.command** (right-click → Open the first time). Same result, using the files in the folder.
 To publish a new version for the one-line install, push a tag like `v1.0.0`; the Release workflow packages the app.
+To change Python packages, edit `requirements*.in` and regenerate the locked lists with
+`uv pip compile <file>.in --universal --generate-hashes --python-version 3.11 -o <file>.txt`.
 
 ## Controls
 
@@ -104,9 +112,12 @@ your router. Settings (•••) → **Away From Home**:
 - **Keep Mac Awake** (on by default): runs `caffeinate` while the remote is connected and for 30 minutes after, so the
   Mac doesn't sleep while you're away. A MacBook with its lid closed still sleeps.
 - **Live Screen Preview** (off by default): the Mac's screen in the touch area as 60 fps hardware-encoded H.264 video
-  (ScreenCaptureKit + VideoToolbox on the Mac, WebCodecs on the iPhone). On slow connections, or if the video helper
-  can't run, it falls back to a few pictures a second. Needs System Settings → Privacy & Security → **Screen Recording**
-  → Mac Remote. Video uses up to about 8 Mbit/s while the screen is changing, nothing while it's still.
+  (ScreenCaptureKit + VideoToolbox on the Mac). It's sent over WebRTC (as video calls are) when possible, else over
+  the remote's own connection, and lowers quality instead of falling behind on weak Wi-Fi. On slow connections, or if
+  the video helper can't run, it falls back to a few pictures a second. Needs System Settings → Privacy & Security →
+  **Screen Recording** → Mac Remote. Video uses up to about 8 Mbit/s while the screen is changing, nothing while it's
+  still. Tap the expand button for **full screen**: tap to click that spot, hold to right-click, pinch to zoom, drag to
+  move around; turn the iPhone sideways for a bigger view.
 - **Trackpad on Slow Connections** (Pointer group, on by default): the delay to the Mac is shown next to "Connected";
   above 160 ms round trip the remote switches to Trackpad once, or offers a Switch button if this is off.
 - If the Mac can't be reached for 3 seconds, a "Can't reach your Mac" screen shows what to check (Tailscale on the
