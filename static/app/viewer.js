@@ -43,7 +43,6 @@ function openViewer() {
   viewerOffsetY = 0;
   viewerStage.appendChild(previewFrame);
   viewer.hidden = false;
-  applyRotationLock();
   refreshPadState();
   requestAnimationFrame(applyViewerTransform);
   if (previewEnabled) sendPreviewSubscription();
@@ -53,7 +52,6 @@ function closeViewer() {
   if (!viewerOpen) return;
   viewerOpen = false;
   viewer.hidden = true;
-  applyRotationLock();
   previewFrame.style.transform = "";
   previewLayer.appendChild(previewFrame);
   keyboardInput.blur();
@@ -83,6 +81,20 @@ function clickAt(clientX, clientY, button, clickState) {
   showViewerTap(clientX, clientY);
   send({ type: "pointAt", x: point.x, y: point.y });
   send({ type: "click", button, clickState });
+}
+
+let pendingPointer = null;
+
+function movePointerTo(clientX, clientY) {
+  const point = viewerPoint(clientX, clientY);
+  if (!point) return;
+  const alreadyQueued = pendingPointer !== null;
+  pendingPointer = point;
+  if (alreadyQueued) return;
+  requestAnimationFrame(() => {
+    if (pendingPointer) send({ type: "pointAt", x: pendingPointer.x, y: pendingPointer.y });
+    pendingPointer = null;
+  });
 }
 
 function touchDistance(first, second) {
@@ -142,11 +154,7 @@ viewer.addEventListener("touchmove", event => {
     const travelX = touch.clientX - viewerGesture.startX;
     const travelY = touch.clientY - viewerGesture.startY;
     if (Math.hypot(travelX, travelY) > VIEWER_TAP_MAX_TRAVEL_PX) viewerGesture.moved = true;
-    if (viewerGesture.moved && viewerZoom > 1) {
-      viewerOffsetX = viewerGesture.startOffsetX + travelX;
-      viewerOffsetY = viewerGesture.startOffsetY + travelY;
-      applyViewerTransform();
-    }
+    if (viewerGesture.moved && !viewerGesture.panning) movePointerTo(touch.clientX, touch.clientY);
   }
 }, { passive: false });
 
@@ -157,7 +165,7 @@ viewer.addEventListener("touchend", event => {
   if (event.touches.length > 0) {
     if (gesture.kind === "pinch" && event.touches.length === 1) {
       const touch = event.touches[0];
-      viewerGesture = { kind: "pan", startX: touch.clientX, startY: touch.clientY, startTime: 0, startOffsetX: viewerOffsetX, startOffsetY: viewerOffsetY, moved: true, longPressed: false };
+      viewerGesture = { kind: "pan", startX: touch.clientX, startY: touch.clientY, startTime: 0, startOffsetX: viewerOffsetX, startOffsetY: viewerOffsetY, moved: true, longPressed: false, panning: true };
     }
     return;
   }

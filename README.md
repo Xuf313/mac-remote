@@ -121,9 +121,6 @@ Default**; Settings → **Reset All Buttons** restores everything. Buttons are s
 
 Settings → **Pages**: change the order of the Remote and Actions pages, or turn one off.
 
-The remote stays upright when you turn the iPhone sideways (iOS doesn't let web apps lock rotation, so it turns itself
-back); only the full-screen preview rotates.
-
 ## Away from home (Tailscale)
 
 Install [Tailscale](https://tailscale.com) on the Mac and the iPhone, sign in with the same account, and open
@@ -137,8 +134,8 @@ your router. Settings (•••) → **Away From Home**:
   the remote's own connection, and lowers quality instead of falling behind on weak Wi-Fi. On slow connections, or if
   the video helper can't run, it falls back to a few pictures a second. Needs System Settings → Privacy & Security →
   **Screen Recording** → Mac Remote. Video uses up to about 8 Mbit/s while the screen is changing, nothing while it's
-  still. Tap the expand button for **full screen**: tap to click that spot, hold to right-click, pinch to zoom, drag to
-  move around; turn the iPhone sideways for a bigger view.
+  still. Tap the expand button for **full screen**: drag one finger to move the pointer, tap to click that spot, hold to
+  right-click, two fingers to zoom and move around; turn the iPhone sideways for a bigger view.
 - **Trackpad on Slow Connections** (Pointer group, on by default): the delay to the Mac is shown next to "Connected";
   above 160 ms round trip the remote switches to Trackpad once, or offers a Switch button if this is off.
 - If the Mac can't be reached for 3 seconds, a "Can't reach your Mac" screen shows what to check (Tailscale on the

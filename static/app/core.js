@@ -484,7 +484,5 @@ function touchY(touch) {
 }
 
 function contentPoint(x, y) {
-  if (typeof lockedRotationDegrees === "undefined" || !lockedRotationDegrees) return [x, y];
-  const radians = -lockedRotationDegrees * Math.PI / 180;
-  return [x * Math.cos(radians) - y * Math.sin(radians), x * Math.sin(radians) + y * Math.cos(radians)];
+  return [x, y];
 }
