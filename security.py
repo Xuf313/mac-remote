@@ -144,7 +144,10 @@ class FailedAttempts:
 
     def blocked(self, address):
         recent = [moment for moment in self.attempts.get(address, []) if time.monotonic() - moment < FAILED_ATTEMPT_WINDOW_SECONDS]
-        self.attempts[address] = recent
+        if recent:
+            self.attempts[address] = recent
+        else:
+            self.attempts.pop(address, None)
         return len(recent) >= FAILED_ATTEMPT_LIMIT
 
     def record(self, address):

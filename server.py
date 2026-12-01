@@ -252,6 +252,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         async for frame in connection:
             if frame.type != WSMsgType.TEXT:
                 continue
+            message = None
             try:
                 message = json.loads(frame.data)
                 if message["type"] == "deck":
@@ -267,7 +268,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                 else:
                     handlers[message["type"]](message)
             except Exception:
-                log.exception("Could not handle %s", frame.data)
+                log.exception("Could not handle a %s message", message.get("type") if isinstance(message, dict) else "malformed")
         watcher.unsubscribe(connection)
         preview.unsubscribe(connection)
         stream.unsubscribe(connection)

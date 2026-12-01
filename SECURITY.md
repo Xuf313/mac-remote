@@ -19,7 +19,11 @@ Mac Remote lets an iPhone control a Mac's mouse, keyboard and apps. Treat it lik
   so macOS grants Accessibility, Screen Recording and Automation to Mac Remote only. Other Python scripts on the Mac
   don't inherit them. (Without Apple's command line tools it falls back to Python and says so.)
 - **Private files.** The `state/` folder (access code, certificate key) and the log are readable only by your user.
-  The background service never writes the link to its log.
+  The background service never writes the link, typed text or message contents to its log.
+- **Screen sharing only on request.** The screen is captured only while a connected remote has Live Screen Preview on,
+  and only after you grant Screen Recording to Mac Remote. The video goes over the same encrypted connection.
+- **Release pipeline.** Releases are built by GitHub Actions pinned to exact commits; the installer checks the
+  download against its published SHA-256 before installing anything.
 - **Nothing on the internet.** The Mac only listens on your network (or your Tailscale network). Nothing is opened
   on your router, and no data goes to any server run by this project.
 
@@ -28,13 +32,22 @@ Mac Remote lets an iPhone control a Mac's mouse, keyboard and apps. Treat it lik
 - **First connection.** Safari's certificate warning can't tell your Mac from someone else on the same Wi-Fi. Make the
   first connection on a network you trust. If the warning comes back later and you didn't reinstall, stop.
 - **Not audited.** This is a personal project reviewed by its author, not an independent security audit.
+- **Software already on your Mac.** Mac Remote's files live in your user folder. A program already running as you
+  could change them and borrow Mac Remote's Accessibility and Screen Recording permissions, as it could with any app
+  you've given those permissions. Only install Mac Remote from this repository's releases.
+- **Public Wi-Fi.** The remote listens on every network the Mac joins. On a café or hotel network others can see that
+  it's there, but can't use it without the code. Turn the service off there if you prefer
+  (`launchctl bootout gui/$(id -u)/com.mac-remote.server`; it comes back at next login).
+- **Artwork from websites.** For media playing in a browser, the phone loads the cover image from the website that
+  provided it, as Safari would.
 - **Undocumented macOS features.** Mission Control/Show Desktop use the Dock's private notification, and Now Playing
   uses mediaremote-adapter. macOS updates can break them; they don't affect the protections above.
 
 ## What the access code allows
 
 Anyone with the link, on a network that can reach your Mac, can move the pointer, type, open apps and websites,
-quit apps, see file names from Find in Finder, see what's playing, and (if Live Screen Preview is on) see your screen.
+quit apps, see file names from Find in Finder, see what's playing, and (once Screen Recording is allowed) watch your
+screen live.
 Don't share the link. If you did, reset the code.
 
 ## Third-party code

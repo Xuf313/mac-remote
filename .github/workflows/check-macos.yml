@@ -5,11 +5,14 @@ on:
     paths: ["launcher/**", "install.sh", "deck.py", ".github/workflows/check-macos.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build the launcher and the screen streamer
         run: |
           clang -O2 -Wall -o mac-remote-launcher launcher/launcher.c

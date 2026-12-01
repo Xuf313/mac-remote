@@ -1412,8 +1412,8 @@ function artworkUrl() {
 
 function absoluteArtworkUrl(artwork) {
   if (!artwork) return artworkUrl();
-  if (artwork.startsWith("/")) return new URL(`${artwork}?token=${encodeURIComponent(token)}`, location.href).href;
-  return artwork;
+  if (/^\/artwork\/[\w-]+$/.test(artwork)) return new URL(`${artwork}?token=${encodeURIComponent(token)}`, location.href).href;
+  return /^https?:\/\//i.test(artwork) ? artwork : artworkUrl();
 }
 
 function updateNowPlayingMetadata() {

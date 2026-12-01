@@ -231,8 +231,8 @@ class MacDeck:
         return results
 
     async def reveal(self, path):
-        target = Path(path)
-        if target.exists() and Path.home() in target.parents:
+        target = Path(path).resolve()
+        if target.exists() and Path.home().resolve() in target.parents:
             await launch("open", "-R", str(target))
 
 
