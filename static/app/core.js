@@ -150,6 +150,7 @@ function connect() {
     try {
       const message = JSON.parse(event.data);
       lastHeardTime = Date.now();
+      if (message.type === "about") renderAbout(message.about);
       if (message.type === "screen" && message.width > 0) {
         screenWidth = message.width;
         if (message.height > 0) previewLayer.style.setProperty("--screen-ratio", String(message.width / message.height));

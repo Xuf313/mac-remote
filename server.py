@@ -15,6 +15,7 @@ from aiohttp import WSMsgType, web
 from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
+from updates import Updater
 from security import (
     MAX_QUERY_CHARACTERS,
     MAX_TEXT_CHARACTERS,
@@ -33,6 +34,7 @@ AUTHORITY_FILE = STATE_DIR / "ca.pem"
 KEY_FILE = STATE_DIR / "key.pem"
 CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
+LOG_FILE = Path.home() / "Library" / "Logs" / "mac-remote.log"
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
 APP_FILES_DIR = BASE_DIR / "static" / "app"
@@ -131,6 +133,16 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
     screen_permission = screen_permission or ScreenRecordingPermission()
     background_tasks = set()
     failed_attempts = FailedAttempts()
+    connections = set()
+
+    async def announce_update(summary):
+        for connection in list(connections):
+            try:
+                await connection.send_json({"type": "about", "about": summary})
+            except Exception:
+                connections.discard(connection)
+
+    updater = Updater(BASE_DIR, LOG_FILE, announce_update)
 
     def authorized(request):
         address = request.remote or "unknown"
@@ -252,6 +264,9 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         log.info("Remote connected from %s", request.remote)
         screen_width, screen_height = controller.screen_size()
         await connection.send_json({"type": "screen", "width": screen_width, "height": screen_height})
+        await connection.send_json({"type": "about", "about": updater.summary()})
+        connections.add(connection)
+        updater.start()
         async for frame in connection:
             if frame.type != WSMsgType.TEXT:
                 continue
@@ -264,6 +279,9 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                 elif message["type"] in ("seek", "seekTo"):
                     background_tasks.add(asyncio.create_task(handle_now_playing_message(connection, message)))
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
+                elif message["type"] == "update":
+                    await updater.install()
+                    await announce_update(updater.summary())
                 elif message["type"] == "nowPlaying":
                     await handle_now_playing_message(connection, message)
                 elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe", "videoAck"):
@@ -272,6 +290,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                     handlers[message["type"]](message)
             except Exception:
                 log.exception("Could not handle a %s message", message.get("type") if isinstance(message, dict) else "malformed")
+        connections.discard(connection)
         watcher.unsubscribe(connection)
         preview.unsubscribe(connection)
         stream.unsubscribe(connection)

@@ -177,6 +177,11 @@ if [ "$PROJECT_DIR" = "$INSTALL_ROOT/app" ]; then
   done
 fi
 
+if [ "${MAC_REMOTE_UPDATE:-}" = "1" ]; then
+  say "Mac Remote is updated to ${VERSION:-this version}."
+  exit 0
+fi
+
 .venv/bin/python3 server.py --print-url
 open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" || true
 

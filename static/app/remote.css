@@ -57,6 +57,8 @@ svg.glyph { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-
 .bar-button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--blue); background: var(--key); justify-self: center; }
 .bar-button svg.glyph { width: 20px; height: 20px; }
 .bar-button.pressed { opacity: .6; }
+.bar-button { position: relative; }
+.bar-button.badged::after { content: ""; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 .bar-button.active { background: var(--blue); color: #fff; }
 
 .segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 32px; padding: 2px; border-radius: 9px; background: var(--segment-track); }
@@ -164,6 +166,9 @@ body.sheet-open .sheet { transform: none; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 16px; }
 .row + .row { box-shadow: inset 16px 0 0 var(--cell), inset 0 .5px 0 var(--separator); }
 .row .text { flex: 1; }
+.row .value { color: var(--secondary-label); font-variant-numeric: tabular-nums; }
+.row-button { color: var(--blue); font-weight: 600; padding: 4px 0 4px 12px; }
+.row-button:disabled { color: var(--secondary-label); }
 .footer { margin: 7px 16px 0; font-size: 13px; color: var(--secondary-label); line-height: 1.4; }
 .slider-row { color: var(--secondary-label); }
 .slider-row svg.glyph { width: 20px; height: 20px; flex: none; }

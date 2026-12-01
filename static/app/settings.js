@@ -126,3 +126,39 @@ document.getElementById("start-button").addEventListener("click", async () => {
   keepScreenAwake();
   if (nowPlayingEnabled) startNowPlaying();
 });
+
+let loadedVersion = null;
+let aboutInfo = null;
+
+function renderAbout(about) {
+  aboutInfo = about;
+  if (!about) return;
+  if (loadedVersion === null) loadedVersion = about.version;
+  else if (about.version !== loadedVersion) {
+    location.reload();
+    return;
+  }
+  document.getElementById("version-text").textContent = about.version === "dev" ? "Development copy" : about.version;
+  const updateRow = document.getElementById("update-row");
+  const updateButton = document.getElementById("update-button");
+  const footer = document.getElementById("update-footer");
+  updateRow.hidden = !about.latest;
+  footer.hidden = !about.latest;
+  if (!about.latest) return;
+  document.getElementById("update-text").textContent = `${about.latest} is available`;
+  updateButton.hidden = !about.canUpdate;
+  updateButton.disabled = about.updating;
+  updateButton.textContent = about.updating ? "Updating…" : "Update";
+  footer.textContent = about.canUpdate
+    ? "Updating takes about a minute. The remote reconnects by itself; your settings and link stay the same."
+    : "This copy was installed from a folder. Update it with git pull, then double-click install.command.";
+  document.getElementById("settings-button").classList.toggle("badged", !about.updating);
+}
+
+document.getElementById("update-button").addEventListener("click", () => {
+  if (!aboutInfo || !aboutInfo.canUpdate) return;
+  haptic();
+  send({ type: "update" });
+  renderAbout({ ...aboutInfo, updating: true });
+  showNotice("Updating the Mac… the remote reconnects by itself");
+});
