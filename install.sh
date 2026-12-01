@@ -73,13 +73,14 @@ fi
 
 APP_BUNDLE="$PROJECT_DIR/Mac Remote.app"
 APP_EXECUTABLE="$APP_BUNDLE/Contents/MacOS/Mac Remote"
-LAUNCHER_FINGERPRINT="$(cat launcher/launcher.c assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
+LAUNCHER_FINGERPRINT="$(cat launcher/MacRemote.m assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
 if command -v clang >/dev/null && command -v codesign >/dev/null; then
   if [ ! -x "$APP_EXECUTABLE" ] || [ "$(cat "$APP_BUNDLE/Contents/Resources/fingerprint" 2>/dev/null)" != "$LAUNCHER_FINGERPRINT" ]; then
     say "Building the Mac Remote app..."
     rm -rf "$APP_BUNDLE"
     mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-    clang -O2 -o "$APP_EXECUTABLE" launcher/launcher.c
+    clang -O2 -fobjc-arc -o "$APP_EXECUTABLE" launcher/MacRemote.m \
+      -framework Cocoa -framework CoreImage -framework ApplicationServices
     cp assets/MacRemote.icns "$APP_BUNDLE/Contents/Resources/MacRemote.icns"
     printf '%s' "$LAUNCHER_FINGERPRINT" > "$APP_BUNDLE/Contents/Resources/fingerprint"
     cat > "$APP_BUNDLE/Contents/Info.plist" <<INFO

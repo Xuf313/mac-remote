@@ -15,6 +15,7 @@ from aiohttp import WSMsgType, web
 from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
+from control import ControlChannel
 from updates import Updater
 from security import (
     MAX_QUERY_CHARACTERS,
@@ -124,7 +125,7 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
-def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER, screen_permission=None):
+def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER, screen_permission=None, control=None):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
@@ -135,7 +136,10 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
     failed_attempts = FailedAttempts()
     connections = set()
 
+    control = control or ControlChannel()
+
     async def announce_update(summary):
+        control.publish(about=summary)
         for connection in list(connections):
             try:
                 await connection.send_json({"type": "about", "about": summary})
@@ -143,6 +147,13 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                 connections.discard(connection)
 
     updater = Updater(BASE_DIR, LOG_FILE, announce_update)
+
+    async def update_from_menu():
+        await updater.install()
+        await announce_update(updater.summary())
+
+    control.handlers["update"] = update_from_menu
+    control.publish(about=updater.summary(), connections=0)
 
     def authorized(request):
         address = request.remote or "unknown"
@@ -266,7 +277,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         await connection.send_json({"type": "screen", "width": screen_width, "height": screen_height})
         await connection.send_json({"type": "about", "about": updater.summary()})
         connections.add(connection)
-        updater.start()
+        control.publish(connections=len(connections))
         async for frame in connection:
             if frame.type != WSMsgType.TEXT:
                 continue
@@ -291,6 +302,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
             except Exception:
                 log.exception("Could not handle a %s message", message.get("type") if isinstance(message, dict) else "malformed")
         connections.discard(connection)
+        control.publish(connections=len(connections))
         watcher.unsubscribe(connection)
         preview.unsubscribe(connection)
         stream.unsubscribe(connection)
@@ -298,7 +310,11 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         log.info("Remote disconnected")
         return connection
 
+    async def start_update_checks(app):
+        updater.start()
+
     app = web.Application()
+    app.on_startup.append(start_update_checks)
     app.on_response_prepare.append(add_security_headers)
     app.router.add_get("/", index)
     for image_name in PUBLIC_IMAGES:
@@ -356,12 +372,16 @@ def main():
     tailscale_names, tailscale_ips = tailscale_identity()
     ensure_certificate(STATE_DIR, lan_ip, host_names() + tailscale_names, tailscale_ips)
     running_as_service = bool(os.environ.get("MAC_REMOTE_SERVICE"))
+    links = [{"label": f"This Wi-Fi ({bonjour_name()})", "url": f"https://{bonjour_name()}:{arguments.port}/?token={token}"}]
+    links.append({"label": f"This Wi-Fi ({lan_ip})", "url": f"https://{lan_ip}:{arguments.port}/?token={token}"})
+    if tailscale_ips:
+        links.append({"label": f"Tailscale ({tailscale_ips[0]})", "url": f"https://{tailscale_ips[0]}:{arguments.port}/?token={token}"})
     if not running_as_service or arguments.print_url:
-        url = f"https://{bonjour_name()}:{arguments.port}/?token={token}"
+        url = links[0]["url"]
         print(f"\nOpen on your iPhone (same Wi-Fi):\n{url}\n")
-        print(f"If that name does not load, use: https://{lan_ip}:{arguments.port}/?token={token}")
+        print(f"If that name does not load, use: {links[1]['url']}")
         if tailscale_ips:
-            print(f"From anywhere with Tailscale: https://{tailscale_ips[0]}:{arguments.port}/?token={token}")
+            print(f"From anywhere with Tailscale: {links[2]['url']}")
         print()
         print_qr(url)
     if arguments.reset_token:
@@ -389,7 +409,16 @@ def main():
 
     ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-    app = build_app(controller, token, deck, (lambda width: (None, None)) if arguments.dry_run else None, None if arguments.dry_run else SCREEN_STREAM_HELPER, AlwaysAllowed() if arguments.dry_run else None)
+    control = ControlChannel.from_environment()
+    control.publish(links=links)
+    app = build_app(
+        controller, token, deck,
+        (lambda width: (None, None)) if arguments.dry_run else None,
+        None if arguments.dry_run else SCREEN_STREAM_HELPER,
+        AlwaysAllowed() if arguments.dry_run else None,
+        control,
+    )
+    app.on_startup.append(control.start)
     app.on_startup.extend(app_startup_tasks)
     web.run_app(
         app,
