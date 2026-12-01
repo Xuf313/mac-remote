@@ -22,7 +22,7 @@ jobs:
             -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework QuartzCore
           clang -O2 -Wall -o mac-remote-opener launcher/open.c
           file mac-remote-launcher screen-stream mac-remote-opener
-          HOME=/tmp/nobody ./mac-remote-opener; echo "opener without an install exits with $?"
+          HOME=/tmp/nobody ./mac-remote-opener && exit 1 || echo "opener without an install refuses, as it should"
       - name: Menu bar app starts, restarts and stops the server
         run: |
           mkdir -p "fake/Mac Remote.app/Contents/MacOS" fake/.venv/bin
