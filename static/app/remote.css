@@ -233,3 +233,17 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .offscreen { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
 @media (max-height: 640px) { body { gap: 10px; } .page-remote { gap: 10px; } .deck { gap: 8px; } .tile svg.glyph { width: 24px; height: 24px; } .browser-bar { height: 40px; } .browser-bar button { height: 34px; } .key, .volume { width: 54px; } .key { height: 54px; } .keys { grid-template-rows: auto 54px 54px; gap: 10px 0; } .edge.up, .edge.down { height: 46px; } .edge.left, .edge.right { width: 46px; } .touch-area { inset: 46px; } #start { padding-top: calc(env(safe-area-inset-top) + 32px); } #start h1 { margin-bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ripple { animation: none; } .sheet, .switch::after { transition: none; } }
+
+.expand-button { position: absolute; top: 10px; right: 10px; z-index: 3; width: 34px; height: 34px; border-radius: 50%; display: none; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; }
+.expand-button svg.glyph { width: 18px; height: 18px; }
+.surface.preview-showing .expand-button { display: grid; }
+.viewer { position: fixed; inset: 0; z-index: 40; background: #000; touch-action: none; }
+.viewer[hidden] { display: none; }
+.viewer-stage { position: absolute; inset: 0; bottom: calc(env(safe-area-inset-bottom) + 56px); top: env(safe-area-inset-top); overflow: hidden; display: flex; align-items: center; justify-content: center; container-type: size; }
+.viewer-stage .preview-frame { transform-origin: 0 0; will-change: transform; }
+.viewer-bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(env(safe-area-inset-bottom) + 56px); padding: 0 12px env(safe-area-inset-bottom); display: flex; align-items: center; gap: 10px; color: #fff; }
+.viewer-button { height: 36px; min-width: 36px; padding: 0 14px; border-radius: 18px; background: rgba(255, 255, 255, .16); color: #fff; font-weight: 600; display: grid; place-items: center; }
+.viewer-button svg.glyph { width: 20px; height: 20px; }
+.viewer-hint { flex: 1; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .6); }
+.viewer-tap { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--blue); pointer-events: none; animation: viewer-tap .35s ease-out forwards; }
+@keyframes viewer-tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }

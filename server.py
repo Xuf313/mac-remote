@@ -103,6 +103,11 @@ def load_token(reset=False):
     return token
 
 
+def unit_interval(value):
+    number = float(value)
+    return min(max(number, 0.0), 1.0) if number == number else 0.5
+
+
 def build_dispatch(controller):
     return {
         "move": lambda message: controller.move(float(message["dx"]), float(message["dy"])),
@@ -113,6 +118,7 @@ def build_dispatch(controller):
         "media": lambda message: controller.press_media_key(message["name"]),
         "text": lambda message: controller.type_text(str(message["value"])[:MAX_TEXT_CHARACTERS]),
         "center": lambda message: controller.center(),
+        "pointAt": lambda message: controller.point_at(unit_interval(message["x"]), unit_interval(message["y"])),
         "shortcut": lambda message: controller.press_shortcut(message["name"]),
     }
 

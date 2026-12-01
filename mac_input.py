@@ -133,6 +133,10 @@ class MacInput:
         bounds = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
         self.warp_to(bounds.origin.x + bounds.size.width / 2, bounds.origin.y + bounds.size.height / 2)
 
+    def point_at(self, fraction_x, fraction_y):
+        bounds = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        self.warp_to(bounds.origin.x + fraction_x * (bounds.size.width - 1), bounds.origin.y + fraction_y * (bounds.size.height - 1))
+
     def mouse_event(self, button, pressed, click_state=1):
         down_type, up_type, button_number = MOUSE_BUTTONS[button]
         event = Quartz.CGEventCreateMouseEvent(

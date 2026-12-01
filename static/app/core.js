@@ -217,6 +217,7 @@ function trackpadGain(fingerSpeed) {
 }
 
 function pointerActive() {
+  if (typeof viewerOpen !== "undefined" && viewerOpen) return false;
   if (padTouch && padTouch.scrolling) return false;
   if (aimingFromDrag) return mode === "point";
   return mode === "point" && (aimingFromPad || pointerLocked);

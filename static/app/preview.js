@@ -1,6 +1,7 @@
 function previewWidth() {
   const limit = roundTripMilliseconds !== null && roundTripMilliseconds > PREVIEW_SLOW_ROUND_TRIP_MS ? PREVIEW_SLOW_WIDTH : PREVIEW_FAST_WIDTH;
-  return Math.round(Math.min(limit, surface.clientWidth * (window.devicePixelRatio || 1)));
+  const shownWidth = typeof viewerOpen !== "undefined" && viewerOpen ? Math.max(window.innerWidth, window.innerHeight) : surface.clientWidth;
+  return Math.round(Math.min(limit, shownWidth * (window.devicePixelRatio || 1)));
 }
 
 function requestNextPreviewFrame() {

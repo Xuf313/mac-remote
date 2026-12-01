@@ -18,6 +18,7 @@ PREVIEW_JPEG_QUALITY = 0.6
 STREAM_FRAME_RATE = 60
 STREAM_QUALITY_LEVELS = [(8_000_000, 60), (5_000_000, 60), (3_500_000, 45), (2_500_000, 30), (1_500_000, 30), (900_000, 24)]
 STREAM_START_LEVEL = 1
+STREAM_RESIZE_RATIO = 1.2
 STREAM_STEP_DOWN_SECONDS = 0.6
 STREAM_STEP_UP_CALM_SECONDS = 4.0
 STREAM_STEP_UP_SECONDS = 2.0
@@ -223,14 +224,20 @@ class ScreenStream:
         self.level = STREAM_START_LEVEL
         self.last_level_change = 0.0
         self.last_congestion = 0.0
+        self.width = 0
 
     def available(self):
         return not self.failed and self.helper_path is not None and Path(self.helper_path).exists()
 
     async def subscribe(self, connection, width):
         self.viewers[connection] = StreamViewer(width)
-        if self.process is None or self.process.returncode is not None:
-            await self.start(clamp_width(width))
+        wanted = min(max(viewer.width for viewer in self.viewers.values()), STREAM_MAX_WIDTH_PIXELS)
+        running = self.process is not None and self.process.returncode is None
+        if running and wanted > self.width * STREAM_RESIZE_RATIO:
+            self.stop()
+            running = False
+        if not running:
+            await self.start(wanted)
         else:
             self.request_keyframe(force=True)
 
@@ -294,6 +301,7 @@ class ScreenStream:
         log.info("Screen streaming quality: %.1f Mbit/s, %d fps", bit_rate / 1e6, frame_rate)
 
     async def start(self, width):
+        self.width = min(width, STREAM_MAX_WIDTH_PIXELS)
         bit_rate, frame_rate = STREAM_QUALITY_LEVELS[self.level]
         try:
             self.process = await asyncio.create_subprocess_exec(
