@@ -122,6 +122,7 @@ def build_dispatch(controller):
         "center": lambda message: controller.center(),
         "pointAt": lambda message: controller.point_at(unit_interval(message["x"]), unit_interval(message["y"])),
         "shortcut": lambda message: controller.press_shortcut(message["name"]),
+        "combo": lambda message: controller.press_combo(str(message["key"]), [str(modifier) for modifier in message.get("modifiers", [])][:4]),
     }
 
 
@@ -279,6 +280,10 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         elif action == "find":
             results = await deck.find(str(message.get("query", ""))[:MAX_QUERY_CHARACTERS])
             await connection.send_json({"type": "findResults", "id": message.get("id"), "results": results})
+        elif action == "listShortcuts":
+            await connection.send_json({"type": "shortcuts", "names": await deck.list_shortcuts()})
+        elif action == "runShortcut":
+            await deck.run_shortcut(str(message.get("name", ""))[:MAX_QUERY_CHARACTERS])
         elif action == "reveal":
             await deck.reveal(str(message.get("path", "")))
 

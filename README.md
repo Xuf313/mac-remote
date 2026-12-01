@@ -103,6 +103,16 @@ go back:
 | Open Website | Type an address or a search (recent list below). Pin one to show its icon on the tile; long-press changes it |
 | Quit | Shows the app in front: quit it, or close its window |
 
+## Third page (My Buttons) and page order
+
+Tap **Add Button** to make a button that presses any keyboard shortcut (⌃ ⌥ ⇧ ⌘ with a letter, number, arrow, F-key…),
+opens an app or website, types a text snippet (optionally pressing Return), runs one of your Mac's **Shortcuts**, or
+does a media or Mac action (Mission Control, Show Desktop, screenshots, Lock Screen…). Give it a name, an icon and a
+colour. **Edit** makes the buttons wiggle: drag one to move it, tap − to delete, tap a button to change it (with
+**Try It**). Buttons are saved on the iPhone.
+
+Settings (•••) → **Pages**: change the order of Remote, Actions and My Buttons with the arrows, or turn a page off.
+
 ## Away from home (Tailscale)
 
 Install [Tailscale](https://tailscale.com) on the Mac and the iPhone, sign in with the same account, and open

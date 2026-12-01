@@ -159,7 +159,11 @@ function connect() {
       if (message.type === "previewMode") setPreviewMode(message.mode, message.webrtc);
       if (message.type === "rtcAnswer") acceptRtcAnswer(message.sdp);
       if (message.type === "rtcUnavailable") rtcUnavailable();
-      if (message.type === "apps") renderAppList(message.names);
+      if (message.type === "apps") {
+        renderAppList(message.names);
+        if (typeof refreshEditorOptions === "function") refreshEditorOptions();
+      }
+      if (message.type === "shortcuts" && typeof receiveShortcutNames === "function") receiveShortcutNames(message.names);
       if (message.type === "frontApp") renderQuitChoices(message.app);
       if (message.type === "findResults") renderFindResults(message.id, message.results);
       if (message.type === "nowPlaying") {

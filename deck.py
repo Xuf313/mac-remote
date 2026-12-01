@@ -230,6 +230,15 @@ class MacDeck:
                 process.kill()
         return results
 
+    async def list_shortcuts(self):
+        output = await run_output("shortcuts", "list")
+        return sorted({line.strip() for line in output.splitlines() if line.strip()}, key=str.lower)
+
+    async def run_shortcut(self, name):
+        if name and name in await self.list_shortcuts():
+            log.info("Running shortcut %s", name)
+            await launch("shortcuts", "run", name)
+
     async def reveal(self, path):
         target = Path(path).resolve()
         if target.exists() and Path.home().resolve() in target.parents:
@@ -245,6 +254,9 @@ class DryRunDeck:
 
     async def front_app(self):
         return {"name": "Dia", "pid": 4242}
+
+    async def list_shortcuts(self):
+        return ["Focus Mode", "Lock Screen", "Morning Routine", "Start Meeting"]
 
     async def find(self, query):
         if not query.strip():

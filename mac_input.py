@@ -24,7 +24,7 @@ MEDIA_KEYS = {
 
 ARROW_KEY_FLAGS = Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad
 ARROW_KEY_CODES = {123, 124, 125, 126}
-FUNCTION_KEY_CODES = {103}
+FUNCTION_KEY_CODES = {122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 117, 115, 119, 116, 121}
 
 SHORTCUTS = {
     "browser_back": (33, ("command",)),
@@ -47,12 +47,28 @@ MODIFIER_FLAGS = {
     "command": Quartz.kCGEventFlagMaskCommand,
     "shift": Quartz.kCGEventFlagMaskShift,
     "control": Quartz.kCGEventFlagMaskControl,
+    "option": Quartz.kCGEventFlagMaskAlternate,
 }
 
 MODIFIER_KEY_CODES = {
     "command": 55,
     "shift": 56,
     "control": 59,
+    "option": 58,
+}
+
+MODIFIER_ORDER = ["control", "option", "shift", "command"]
+
+COMBO_KEY_CODES = {
+    **dict(zip("asdfhgzxcv", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])),
+    **dict(zip("bqweryt", [11, 12, 13, 14, 15, 16, 17])),
+    **dict(zip("oui", [31, 32, 34])), "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
+    **dict(zip("1234657", [18, 19, 20, 21, 22, 23, 26])), "9": 25, "8": 28, "0": 29,
+    "=": 24, "-": 27, "]": 30, "[": 33, "'": 39, ";": 41, "\\": 42, ",": 43, "/": 44, ".": 47, "`": 50,
+    "return": 36, "tab": 48, "space": 49, "delete": 51, "escape": 53, "forward_delete": 117,
+    "home": 115, "end": 119, "page_up": 116, "page_down": 121,
+    "left": 123, "right": 124, "down": 125, "up": 126,
+    **{f"f{number}": code for number, code in zip(range(1, 13), [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111])},
 }
 
 MOUSE_BUTTONS = {
@@ -168,6 +184,14 @@ class MacInput:
 
     def press_shortcut(self, name):
         key_code, modifiers = SHORTCUTS[name]
+        self.press_key_code(key_code, modifiers)
+
+    def press_combo(self, key_name, modifiers):
+        key_code = COMBO_KEY_CODES[str(key_name).lower()]
+        chosen = [modifier for modifier in MODIFIER_ORDER if modifier in set(modifiers)]
+        self.press_key_code(key_code, chosen)
+
+    def press_key_code(self, key_code, modifiers):
         flags = 0
         for modifier in modifiers:
             flags |= MODIFIER_FLAGS[modifier]
