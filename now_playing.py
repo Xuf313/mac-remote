@@ -4,10 +4,8 @@ import logging
 import hashlib
 import json
 import math
-import re
 import time
 from pathlib import Path
-from urllib.parse import urlparse
 
 POLL_SECONDS = 2.5
 ADAPTER_DIRECTORY = Path(__file__).resolve().parent / "vendor" / "mediaremote-adapter"
@@ -35,30 +33,6 @@ APP_NAMES = {
 }
 REFRESH_AFTER_SEEK_SECONDS = 0.35
 SCRIPT_TIMEOUT_SECONDS = 4
-YOUTUBE_VIDEO_ID = re.compile(
-    r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})"
-)
-NOTIFICATION_COUNT = re.compile(r"^\(\d+\)\s*")
-KNOWN_MEDIA_SITES = {
-    "youtube.com": "YouTube",
-    "youtu.be": "YouTube",
-    "netflix.com": "Netflix",
-    "primevideo.com": "Prime Video",
-    "disneyplus.com": "Disney+",
-    "max.com": "Max",
-    "hulu.com": "Hulu",
-    "tv.apple.com": "Apple TV+",
-    "music.apple.com": "Apple Music",
-    "open.spotify.com": "Spotify",
-    "twitch.tv": "Twitch",
-    "vimeo.com": "Vimeo",
-    "dailymotion.com": "Dailymotion",
-    "crunchyroll.com": "Crunchyroll",
-    "soundcloud.com": "SoundCloud",
-    "bilibili.com": "bilibili",
-}
-CHROMIUM_BROWSERS = ["Dia", "Google Chrome", "Arc", "Brave Browser", "Microsoft Edge"]
-BROWSERS = ["Safari", *CHROMIUM_BROWSERS]
 PLAYER_APPS = ["Spotify", "Music"]
 
 PLAYER_TRACK_SCRIPT = """
@@ -82,59 +56,6 @@ return "saved"
 PLAYER_SEEK_BY_SCRIPT = 'tell application "{app}" to set player position to (player position + ({seconds}))'
 PLAYER_SEEK_TO_SCRIPT = 'tell application "{app}" to set player position to {seconds}'
 
-SAFARI_TAB_SCRIPT = """
-tell application "Safari"
-  if (count of windows) is 0 then return ""
-  return (URL of current tab of front window) & linefeed & (name of current tab of front window)
-end tell
-"""
-
-CHROMIUM_TAB_SCRIPT = """
-tell application "{app}"
-  if (count of windows) is 0 then return ""
-  set tabAddress to URL of active tab of front window
-  set tabTitle to ""
-  try
-    set tabTitle to title of active tab of front window
-  on error
-    try
-      set tabTitle to name of active tab of front window
-    end try
-  end try
-  return tabAddress & linefeed & tabTitle
-end tell
-"""
-
-SAFARI_JAVASCRIPT_SCRIPT = 'tell application "Safari" to do JavaScript "{code}" in current tab of front window'
-CHROMIUM_JAVASCRIPT_SCRIPT = 'tell application "{app}" to execute active tab of front window javascript "{code}"'
-
-PICK_MEDIA_JAVASCRIPT = (
-    "const pickMedia = () => { const all = [...document.querySelectorAll('video, audio')].filter(media => media.readyState > 0);"
-    " return all.find(media => !media.paused) || all.sort((first, second) =>"
-    " (second.videoWidth || 0) * (second.videoHeight || 0) - (first.videoWidth || 0) * (first.videoHeight || 0))[0]; };"
-)
-MEDIA_STATE_JAVASCRIPT = (
-    "(() => { " + PICK_MEDIA_JAVASCRIPT +
-    " const metadata = navigator.mediaSession && navigator.mediaSession.metadata;"
-    " const images = metadata && metadata.artwork ? [...metadata.artwork] : [];"
-    " const largest = images.sort((first, second) => parseInt(second.sizes || '0') - parseInt(first.sizes || '0'))[0];"
-    " const openGraphImage = [...document.querySelectorAll('meta')].find(meta => meta.getAttribute('property') === 'og:image');"
-    " let artwork = largest ? largest.src : '';"
-    " if (!artwork && openGraphImage) { try { artwork = new URL(openGraphImage.content, location.href).href; } catch (error) {} }"
-    " const title = (metadata && metadata.title) || ''; const artist = (metadata && metadata.artist) || '';"
-    " const media = pickMedia();"
-    " if (!media) { const player = [...document.querySelectorAll('iframe')].find(frame => {"
-    " const box = frame.getBoundingClientRect(); return box.width >= 320 && box.height >= 180; });"
-    " if (!player) return 'none';"
-    " return JSON.stringify({ url: location.href, pageTitle: document.title, title, artist, artwork,"
-    " position: null, duration: null, paused: false, embedded: true }); }"
-    " return JSON.stringify({ url: location.href, pageTitle: document.title, title, artist, artwork,"
-    " position: media.currentTime, duration: media.duration, paused: media.paused }); })()"
-)
-MEDIA_SEEK_JAVASCRIPT = (
-    "(() => { if (location.hostname.endsWith('netflix.com')) return ''; " + PICK_MEDIA_JAVASCRIPT +
-    " const media = pickMedia(); if (!media) return ''; media.currentTime = {target}; return 'ok'; })()"
-)
 
 
 log = logging.getLogger("remote")
@@ -192,32 +113,10 @@ def image_content_type(data):
     return "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
 
 
-def youtube_video_id(url):
-    match = YOUTUBE_VIDEO_ID.search(url)
-    return match.group(1) if match else None
-
-
 def finite_number(value):
     if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
         return float(value)
     return None
-
-
-def known_site_name(host):
-    for domain, name in KNOWN_MEDIA_SITES.items():
-        if host == domain or host.endswith("." + domain):
-            return name
-    return None
-
-
-def site_label(host):
-    return known_site_name(host) or (host[4:] if host.startswith("www.") else host)
-
-
-def clean_title(title, site):
-    title = NOTIFICATION_COUNT.sub("", title).strip()
-    title = re.sub(r"\s*[-|\u2013\u2014]\s*" + re.escape(site) + r"\s*$", "", title, flags=re.IGNORECASE).strip()
-    return title or site
 
 
 def summarize(info):
@@ -226,29 +125,6 @@ def summarize(info):
     progress = "no progress" if info.get("duration") is None else "with progress"
     artwork = "artwork" if info.get("artwork") else "no artwork"
     return f"{info['title']} ({info['subtitle']}, {artwork}, {progress})"
-
-
-def media_seek_javascript(target_expression):
-    return MEDIA_SEEK_JAVASCRIPT.replace("{target}", target_expression)
-
-
-def unwrap_javascript_result(result):
-    if len(result) >= 2 and result.startswith('"') and result.endswith('"'):
-        try:
-            value = json.loads(result)
-        except ValueError:
-            return result
-        if isinstance(value, str):
-            return value
-    return result
-
-
-async def run_browser_javascript(browser, code):
-    if browser == "Safari":
-        script = SAFARI_JAVASCRIPT_SCRIPT.format(code=applescript_string(code))
-    else:
-        script = CHROMIUM_JAVASCRIPT_SCRIPT.format(app=browser, code=applescript_string(code))
-    return unwrap_javascript_result(await run_applescript(script))
 
 
 def app_display_name(bundle_identifier):
@@ -455,11 +331,6 @@ class NowPlayingWatcher:
             if info and info["playing"]:
                 return info
             paused_player = paused_player or info
-        for browser in BROWSERS:
-            if browser in running:
-                info = await self.read_browser(browser)
-                if info:
-                    return info
         return paused_player
 
     async def read_player(self, app):
@@ -493,51 +364,6 @@ class NowPlayingWatcher:
         digest = hashlib.sha1(repr(track_key).encode()).hexdigest()[:12]
         return f"/artwork/{digest}"
 
-    async def read_browser(self, browser):
-        script = SAFARI_TAB_SCRIPT if browser == "Safari" else CHROMIUM_TAB_SCRIPT.format(app=browser)
-        url, _, tab_title = (await run_applescript(script)).partition("\n")
-        page_state = await run_browser_javascript(browser, MEDIA_STATE_JAVASCRIPT)
-        if page_state == "none":
-            return None
-        try:
-            details = json.loads(page_state) if page_state else None
-        except ValueError:
-            details = None
-        if not isinstance(details, dict):
-            details = None
-        if details:
-            url = details.get("url") or url
-            tab_title = details.get("pageTitle") or tab_title
-        if not url.startswith(("http://", "https://")):
-            return None
-        host = (urlparse(url).hostname or "").lower()
-        site = site_label(host)
-        video_id = youtube_video_id(url)
-        youtube_thumbnail = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None
-        if details:
-            artwork = details.get("artwork") or ""
-            artist = details.get("artist") or ""
-            return {
-                "title": details.get("title") or clean_title(tab_title, site),
-                "subtitle": f"{artist} · {site}" if artist else f"{site} · {browser}",
-                "artwork": artwork if artwork.startswith(("http://", "https://")) else youtube_thumbnail,
-                "source": browser,
-                "playing": not details.get("paused", False),
-                "duration": finite_number(details.get("duration")),
-                "position": finite_number(details.get("position")),
-            }
-        if not known_site_name(host):
-            return None
-        return {
-            "title": clean_title(tab_title, site),
-            "subtitle": f"{site} · {browser}",
-            "artwork": youtube_thumbnail,
-            "source": browser,
-            "playing": True,
-            "duration": None,
-            "position": None,
-        }
-
     async def seek_by(self, seconds, press_arrow):
         source = self.current["source"] if self.current else None
         if source == SYSTEM_SOURCE:
@@ -548,10 +374,6 @@ class NowPlayingWatcher:
                 press_arrow("right" if seconds > 0 else "left")
         elif source in PLAYER_APPS:
             await run_applescript(PLAYER_SEEK_BY_SCRIPT.format(app=source, seconds=float(seconds)))
-        elif source in BROWSERS and await run_browser_javascript(
-            source, media_seek_javascript(f"Math.max(0, media.currentTime + ({float(seconds)}))")
-        ) == "ok":
-            pass
         else:
             press_arrow("right" if seconds > 0 else "left")
         await self.refresh_soon()
@@ -562,8 +384,6 @@ class NowPlayingWatcher:
             await self.system.seek_to(seconds)
         elif source in PLAYER_APPS:
             await run_applescript(PLAYER_SEEK_TO_SCRIPT.format(app=source, seconds=float(seconds)))
-        elif source in BROWSERS:
-            await run_browser_javascript(source, media_seek_javascript(str(float(seconds))))
         await self.refresh_soon()
 
     async def refresh_soon(self):

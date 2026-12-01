@@ -10,4 +10,4 @@ if [ "$PROJECT_DIR" = "$INSTALL_ROOT/app" ]; then
 else
   echo "Mac Remote no longer starts at login. You can delete this folder now."
 fi
-echo "You can also turn Python off in System Settings > Privacy & Security > Accessibility."
+echo "You can also remove Mac Remote from System Settings > Privacy & Security > Accessibility and Screen Recording."

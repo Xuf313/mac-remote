@@ -68,8 +68,7 @@ fixed version and builds once. It works with any app that reports to Control Cen
 Spotify, Music, VLC, IINA… with no browser settings or special launch. It relies on a workaround for Apple's
 macOS 15.4 restriction, so a macOS update could break it.
 
-If the helper is missing or stops working, the remote falls back to asking Spotify/Music and the front browser tab via
-AppleScript (browser page scripts must then be allowed; Dia needs make-dia-launcher.command).
+If the helper is missing or stops working, the remote falls back to asking Spotify and Music directly.
 
 - Check detection: `.venv/bin/python3 server.py --check-now-playing`, or see "Now playing:" lines in
   `~/Library/Logs/mac-remote.log`.
