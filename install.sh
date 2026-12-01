@@ -86,6 +86,7 @@ if [ ! -d "$ADAPTER_DIR/build/MediaRemoteAdapter.framework" ] || [ "$(git -C "$A
   fi
 fi
 
+mkdir -p "$SHORTCUT_DIR"
 APP_BUNDLE="$PROJECT_DIR/Mac Remote.app"
 APP_EXECUTABLE="$APP_BUNDLE/Contents/MacOS/Mac Remote"
 LAUNCHER_FINGERPRINT="$(cat launcher/MacRemote.m assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
@@ -116,6 +117,36 @@ if command -v clang >/dev/null && command -v codesign >/dev/null; then
 </plist>
 INFO
     codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER" "$APP_BUNDLE" >/dev/null 2>&1 || true
+  fi
+fi
+
+OPENER_APP="$SHORTCUT_DIR/Mac Remote.app"
+OPENER_EXECUTABLE="$OPENER_APP/Contents/MacOS/Mac Remote"
+OPENER_FINGERPRINT="$(cat launcher/open.c assets/MacRemote.icns | shasum -a 256 | cut -c1-16)"
+if command -v clang >/dev/null && [ "$(cat "$OPENER_APP/Contents/Resources/fingerprint" 2>/dev/null)" != "$OPENER_FINGERPRINT" ]; then
+  rm -rf "$OPENER_APP"
+  mkdir -p "$OPENER_APP/Contents/MacOS" "$OPENER_APP/Contents/Resources"
+  if clang -O2 -o "$OPENER_EXECUTABLE" launcher/open.c 2>/dev/null; then
+    cp assets/MacRemote.icns "$OPENER_APP/Contents/Resources/MacRemote.icns"
+    printf '%s' "$OPENER_FINGERPRINT" > "$OPENER_APP/Contents/Resources/fingerprint"
+    cat > "$OPENER_APP/Contents/Info.plist" <<OPENER
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>Mac Remote</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_IDENTIFIER.opener</string>
+  <key>CFBundleName</key><string>Mac Remote</string>
+  <key>CFBundleDisplayName</key><string>Mac Remote</string>
+  <key>CFBundleIconFile</key><string>MacRemote</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSUIElement</key><true/>
+</dict>
+</plist>
+OPENER
+    codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER.opener" "$OPENER_APP" >/dev/null 2>&1 || true
+  else
+    rm -rf "$OPENER_APP"
   fi
 fi
 
@@ -187,7 +218,6 @@ if [ "$SERVICE_STARTED" = no ] && ! launchctl print "$USER_DOMAIN/$LABEL" >/dev/
 fi
 
 if [ "$PROJECT_DIR" = "$INSTALL_ROOT/app" ]; then
-  mkdir -p "$SHORTCUT_DIR"
   for shortcut in show-link.command uninstall.command; do
     ln -sf "$PROJECT_DIR/$shortcut" "$SHORTCUT_DIR/$shortcut"
   done

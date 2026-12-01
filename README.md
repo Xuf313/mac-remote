@@ -32,6 +32,7 @@ From then on just tap the Home Screen icon.
   whether Accessibility and Screen Recording are on (with a shortcut to fix them), updates, Pause and Quit.
 - **Updates:** Settings (•••) on the iPhone shows the version and an **Update** button when a new release is out
   (also in the menu bar). It installs in about a minute; the remote reconnects and reloads by itself.
+- Reopen after Quit: open **Mac Remote** from Spotlight or Finder → Applications → Mac Remote (it also starts at every login)
 - Link again: menu bar → Show Link and QR Code, or `~/Applications/Mac Remote/show-link.command`
 - Remove everything: `~/Applications/Mac Remote/uninstall.command`
 - New access code (if you shared the link): `cd "$HOME/Library/Application Support/Mac Remote/app" && .venv/bin/python3 server.py --reset-token && launchctl kickstart -k gui/$(id -u)/com.mac-remote.server`
