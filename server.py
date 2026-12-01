@@ -35,6 +35,7 @@ CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
+APP_FILES_DIR = BASE_DIR / "static" / "app"
 SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
@@ -142,6 +143,8 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
 
     async def add_security_headers(request, response):
         response.headers.update(SECURITY_HEADERS)
+        if request.path.startswith("/app/"):
+            response.headers["Cache-Control"] = "no-cache"
 
     async def artwork(request):
         if not authorized(request) or not ARTWORK_FILE.exists():
@@ -282,6 +285,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
     for image_name in PUBLIC_IMAGES:
         app.router.add_get(f"/{{name:{image_name.replace('.', '[.]')}}}", public_image)
     app.router.add_get("/remote.crt", certificate)
+    app.router.add_static("/app/", APP_FILES_DIR)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
     app.router.add_get("/app-icon", app_icon)

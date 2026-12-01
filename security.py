@@ -165,7 +165,7 @@ def same_origin(request):
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' https: data: blob:; media-src 'self' blob:; connect-src 'self' wss:; "
         "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     ),
