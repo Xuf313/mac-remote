@@ -122,6 +122,15 @@ Default**; Settings → **Reset All Buttons** restores everything. Buttons are s
 
 Settings → **Pages**: change the order of the Remote and Actions pages, or turn one off.
 
+## Home Screen widget
+
+Settings (•••) → **Add Buttons to the Home Screen**. Tap any button there (play/pause, volume, your apps, websites,
+shortcuts, text…) and **Open in Shortcuts → Add Shortcut**; the Mac signs each shortcut (it needs to be signed in to
+iCloud). Then touch and hold the Home Screen → Edit → Add Widget → **Shortcuts** and choose them. Each one sends that
+button's action straight to the Mac, without opening the remote, and also works in Control Center and on the Lock
+Screen. Shortcuts only reaches the Mac once its certificate is installed and trusted (`/remote.crt`, then Settings →
+General → About → Certificate Trust Settings). Shortcuts made from the Tailscale link work from anywhere.
+
 ## Away from home (Tailscale)
 
 Install [Tailscale](https://tailscale.com) on the Mac and the iPhone, sign in with the same account, and open
