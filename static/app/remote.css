@@ -304,3 +304,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .page-row .order-button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--blue); }
 .page-row .order-button:disabled { color: var(--tertiary-label); }
 .page-row .order-button svg.glyph { width: 18px; height: 18px; }
+.widget-steps { display: grid; gap: 10px; margin: 0 4px 16px; font-size: 14px; line-height: 1.4; color: var(--secondary-label); }
+.widget-steps b { color: var(--label); }
+.widget-steps a { color: var(--blue); }

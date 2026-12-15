@@ -13,6 +13,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 import webrtc
+import widget
 from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
@@ -43,6 +44,7 @@ APP_FILES_DIR = BASE_DIR / "static" / "app"
 SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
 MAX_SDP_CHARACTERS = 20000
 TAILSCALE_CHECK_SECONDS = 60
+MAX_ACTION_CHARACTERS = 2000
 PUBLIC_IMAGES = {name: BASE_DIR / "static" / name for name in ("apple-touch-icon.png", "favicon.png", "icon-512.png")}
 
 log = logging.getLogger("remote")
@@ -197,6 +199,88 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
             await watcher.seek_by(float(message["seconds"]), controller.press_key)
         elif kind == "seekTo":
             await watcher.seek_to(max(0.0, float(message["position"])))
+
+    widget_builtins = {
+        "missionControl": lambda: deck.mission_control(),
+        "showDesktop": lambda: deck.mission_control(show_desktop=True),
+        "screenshot": lambda: controller.press_shortcut("screenshot"),
+        "record": lambda: controller.press_shortcut("record_screen"),
+        "stopRecording": lambda: controller.press_shortcut("stop_recording"),
+        "lock": lambda: controller.press_combo("q", ["control", "command"]),
+        "escape": lambda: controller.press_key("escape"),
+        "return": lambda: controller.press_key("enter"),
+        "fullscreen": lambda: controller.press_shortcut("fullscreen"),
+        "browserBack": lambda: controller.press_shortcut("browser_back"),
+        "browserForward": lambda: controller.press_shortcut("browser_forward"),
+        "previousTab": lambda: controller.press_shortcut("previous_tab"),
+        "nextTab": lambda: controller.press_shortcut("next_tab"),
+        "previousDesktop": lambda: controller.press_shortcut("previous_space"),
+        "nextDesktop": lambda: controller.press_shortcut("next_space"),
+        "closeWindow": lambda: controller.press_shortcut("close_window"),
+        "center": lambda: controller.center(),
+        "rightClick": lambda: controller.click("right", 1),
+    }
+
+    async def run_button_action(action):
+        kind = action.get("kind")
+        name = str(action.get("name", ""))
+        if kind == "media":
+            controller.press_media_key(name)
+        elif kind == "combo":
+            controller.press_combo(str(action.get("key", "")), [str(modifier) for modifier in action.get("modifiers", [])][:4])
+        elif kind == "app":
+            await deck.open_app(name)
+        elif kind == "website":
+            await deck.open_url(str(action.get("url", ""))[:MAX_URL_CHARACTERS])
+        elif kind == "text":
+            controller.type_text(str(action.get("value", ""))[:MAX_TEXT_CHARACTERS])
+            if action.get("pressReturn"):
+                controller.press_key("enter")
+        elif kind == "shortcut":
+            await deck.run_shortcut(name[:MAX_QUERY_CHARACTERS])
+        elif kind == "builtin" and name in widget_builtins:
+            result = widget_builtins[name]()
+            if asyncio.iscoroutine(result):
+                await result
+        else:
+            raise ValueError(f"unsupported button {kind}")
+
+    def action_from_query(request):
+        raw = request.query.get("action", "")
+        if len(raw) > MAX_ACTION_CHARACTERS:
+            raise web.HTTPBadRequest(text="action too long")
+        try:
+            action = json.loads(raw)
+        except ValueError:
+            raise web.HTTPBadRequest(text="action is not valid JSON")
+        if not isinstance(action, dict):
+            raise web.HTTPBadRequest(text="action must be an object")
+        return action
+
+    async def run_from_widget(request):
+        if not authorized(request):
+            raise web.HTTPForbidden()
+        action = action_from_query(request)
+        try:
+            await run_button_action(action)
+        except (KeyError, ValueError, TypeError) as error:
+            raise web.HTTPBadRequest(text=str(error))
+        return web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
+
+    async def widget_shortcut(request):
+        if not authorized(request):
+            raise web.HTTPForbidden()
+        action = action_from_query(request)
+        name = request.query.get("name", "Mac Remote")[:widget.MAX_NAME_CHARACTERS]
+        data = await widget.signed_shortcut(widget.run_link(request.host, token, action))
+        if data is None:
+            raise web.HTTPServiceUnavailable(text="The Mac could not make this shortcut. Check that you are signed in to iCloud on the Mac, then try again.")
+        log.info("Made a widget shortcut: %s", name)
+        return web.Response(
+            body=data,
+            content_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{widget.shortcut_file_name(name)}"', "Cache-Control": "no-store"},
+        )
 
     async def app_icon(request):
         if not authorized(request):
@@ -361,6 +445,8 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
     app.router.add_get("/ws", websocket)
     app.router.add_get("/artwork/{name}", artwork)
     app.router.add_get("/app-icon", app_icon)
+    app.router.add_get("/api/run", run_from_widget)
+    app.router.add_get("/api/widget-shortcut", widget_shortcut)
     return app
 
 

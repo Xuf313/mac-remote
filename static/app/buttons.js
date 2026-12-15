@@ -657,4 +657,51 @@ function closeButtonEditor() {
   if (editorDraft) clearEditor();
 }));
 
+const WIDGET_BUILTINS = ["missionControl", "showDesktop", "screenshot", "record", "stopRecording", "lock", "escape", "return", "fullscreen", "browserBack", "browserForward", "previousTab", "nextTab", "previousDesktop", "nextDesktop", "closeWindow", "center", "rightClick"];
+
+function widgetCapable(button) {
+  if (button.action.kind === "builtin") return WIDGET_BUILTINS.includes(button.action.name);
+  return true;
+}
+
+function widgetCandidates() {
+  const mediaButtons = Object.keys(MEDIA_ACTIONS).map(name => ({ label: "", action: { kind: "media", name } }));
+  const all = [...mediaButtons, ...buttonLayout.deck, ...buttonLayout.keys, ...buttonLayout.round, ...buttonLayout.bar].filter(widgetCapable);
+  const seen = new Set();
+  return all.filter(button => {
+    const key = JSON.stringify(button.action);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function widgetLink(button) {
+  const action = { ...button.action };
+  return `/api/widget-shortcut?token=${encodeURIComponent(token)}&name=${encodeURIComponent(buttonLabel(button))}&action=${encodeURIComponent(JSON.stringify(action))}`;
+}
+
+function openWidgetSheet() {
+  const rows = widgetCandidates().map((button, index) => listButton(`data-widget="${index}"`, buttonLabel(button), "Add to Shortcuts")).join("");
+  openActionSheet("Home Screen Widget", `<div class="widget-steps">
+    <p><b>1.</b> Once: install <a href="/remote.crt">this Mac's certificate</a>, then turn it on in Settings → General → About → Certificate Trust Settings. Shortcuts needs it to reach your Mac.</p>
+    <p><b>2.</b> Tap a button below, then <b>Open in Shortcuts → Add Shortcut</b>. Repeat for each button you want.</p>
+    <p><b>3.</b> Touch and hold the Home Screen → <b>Edit → Add Widget → Shortcuts</b>, pick a size, then tap the widget to choose your Mac Remote shortcuts. They also work in Control Center and on the Lock Screen.</p>
+  </div><div class="list" id="widget-list">${rows}</div>`);
+  const candidates = widgetCandidates();
+  document.getElementById("widget-list").addEventListener("click", event => {
+    const row = event.target.closest("[data-widget]");
+    if (!row) return;
+    haptic();
+    showNotice("Making the shortcut on your Mac…");
+    window.location.href = widgetLink(candidates[Number(row.dataset.widget)]);
+  });
+}
+
+document.getElementById("widget-button").addEventListener("click", () => {
+  haptic();
+  setSheetOpen(false);
+  openWidgetSheet();
+});
+
 renderButtons();
