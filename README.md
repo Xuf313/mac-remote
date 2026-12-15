@@ -46,7 +46,8 @@ Anyone with your link can control your Mac. Read [SECURITY.md](SECURITY.md) for 
 ### From a copy of this repository
 
 Double-click **install.command** (right-click → Open the first time). Same result, using the files in the folder.
-To publish a new version for the one-line install, push a tag like `v1.0.0`; the Release workflow packages the app.
+Every push to `main` that changes the app publishes the next version (v1.0.N+1) automatically; installed copies then
+offer it under **Update**. The Release workflow can also be run by hand from the Actions tab.
 To change Python packages, edit `requirements*.in` and regenerate the locked lists with
 `uv pip compile <file>.in --universal --generate-hashes --python-version 3.11 -o <file>.txt`.
 
