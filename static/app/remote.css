@@ -69,8 +69,8 @@ svg.glyph { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-
 .segmented button { position: relative; z-index: 1; font-size: 13px; font-weight: 500; letter-spacing: -.08px; }
 .segmented button[aria-selected=true] { font-weight: 600; }
 .segment-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 7px; background: var(--segment-thumb); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); transition: transform .25s cubic-bezier(.32, .72, 0, 1); }
-body.trackpad .segment-thumb { transform: translateX(100%); }
-body.presenting .segment-thumb { transform: translateX(200%); }
+body.trackpad .segmented:not(.two) .segment-thumb { transform: translateX(100%); }
+body.presenting .segmented:not(.two) .segment-thumb { transform: translateX(200%); }
 body.trackpad #lock-button { visibility: hidden; }
 .surface { position: relative; flex: 1; min-height: 190px; border-radius: 32px; background: var(--surface); overflow: hidden; transition: box-shadow .2s, background .2s; }
 .surface.aiming { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--blue); }
@@ -308,28 +308,21 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .widget-steps { display: grid; gap: 10px; margin: 0 4px 16px; font-size: 14px; line-height: 1.4; color: var(--secondary-label); }
 .widget-steps b { color: var(--label); }
 .widget-steps a { color: var(--blue); }
-.present { position: fixed; inset: 0; z-index: 40; background: #000; color: #fff; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 10px) 16px calc(var(--safe-bottom) + 16px); touch-action: none; -webkit-user-select: none; user-select: none; }
+.present { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 18px; padding: calc(var(--safe-top) + 8px) 20px calc(var(--safe-bottom) + 16px); background: var(--background); color: var(--label); }
 .present[hidden] { display: none; }
-.present-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
-.present-pill { justify-self: start; height: 36px; padding: 0 16px; border-radius: 18px; background: #1c1c1e; color: #fff; font-weight: 600; }
-.present-pill.accent { justify-self: end; background: var(--blue); }
-.present-pill.ending { background: #ff453a; }
-.present-timer { display: flex; flex-direction: column; align-items: center; color: #fff; }
-.present-timer span { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.1; }
-.present-timer small { font-size: 13px; color: #8e8e93; font-variant-numeric: tabular-nums; }
-.present-timer.paused span { color: #8e8e93; }
-.present-next { flex: 1; min-height: 160px; border-radius: 28px; background: linear-gradient(160deg, #0a84ff, #0060df); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 22px; font-weight: 600; transition: transform .1s, filter .1s; }
-.present-next svg.glyph { width: 64px; height: 64px; stroke-width: 2.4; }
-.present-next.pressed { transform: scale(.98); filter: brightness(.88); }
-.present-row { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 12px; height: 118px; }
-.present-key, .present-laser { border-radius: 24px; background: #1c1c1e; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; transition: background .1s, transform .1s; }
-.present-key svg.glyph { width: 30px; height: 30px; }
-.present-key.pressed { background: #2c2c2e; transform: scale(.97); }
-.present-key.active { background: #fff; color: #000; }
-.present-laser { background: #2a1214; }
-.laser-dot { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fff 0 18%, #ff2d3c 20% 100%); box-shadow: 0 0 0 6px rgba(255, 45, 60, .18); }
-.present-laser.active { background: #ff2d3c; }
-.present-laser.active .laser-dot { box-shadow: 0 0 0 10px rgba(255, 255, 255, .25), 0 0 30px #ff2d3c; }
-.present-styles { display: grid; grid-template-columns: 1fr 1fr; height: 36px; padding: 2px; border-radius: 10px; background: #1c1c1e; }
-.present-styles button { border-radius: 8px; color: #8e8e93; font-size: 14px; font-weight: 600; }
-.present-styles button[aria-checked=true] { background: #3a3a3c; color: #fff; }
+#present-device i { background: var(--tertiary-label); }
+#present-device.live i { background: var(--red); }
+.segmented.two { grid-template-columns: 1fr 1fr; }
+.segmented.two .segment-thumb { width: calc(50% - 2px); transition: transform .25s cubic-bezier(.32, .72, 0, 1); }
+.segmented.two.second .segment-thumb { transform: translateX(100%); }
+.present-surface { cursor: pointer; touch-action: none; }
+.present-surface.pressed { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--blue); }
+.present-surface.aiming { background: color-mix(in srgb, var(--red) 10%, var(--surface)); box-shadow: inset 0 0 0 2px var(--red); }
+.present-area { position: absolute; inset: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; pointer-events: none; }
+.present-elapsed { font-size: 56px; font-weight: 600; letter-spacing: -1px; line-height: 1.1; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.present-elapsed.paused { color: var(--secondary-label); }
+.present-surface.pressed .touch-title { color: var(--blue); }
+.present-surface.aiming .touch-title { color: var(--red); }
+.present-keys { grid-template-rows: auto; }
+.present-keys .labelled.active .key { background: var(--blue); color: #fff; }
+.present-keys .present-laser.active .key { background: var(--red); color: #fff; }

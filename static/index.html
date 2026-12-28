@@ -60,6 +60,8 @@
   <symbol id="g-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
   <symbol id="g-layers" viewBox="0 0 24 24"><path d="M12 3.5 3.5 8 12 12.5 20.5 8z"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16 12 20.5 20.5 16"/></symbol>
   <symbol id="g-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+  <symbol id="g-laser" viewBox="0 0 24 24"><circle class="solid" cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+  <symbol id="g-reset" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5V8h-3.5"/></symbol>
   <symbol id="g-chevron-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
   <symbol id="g-chevron-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
   <symbol id="g-pin" viewBox="0 0 24 24"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11v-1.5L10 9z"/><path d="M12 14v6.5"/></symbol>
@@ -191,20 +193,28 @@
 <div class="notice" id="notice" role="status"></div>
 
 <section class="present" id="present" hidden aria-label="Presentation">
-  <div class="present-top">
-    <button class="present-pill" id="present-close">Done</button>
-    <button class="present-timer" id="present-timer" aria-label="Timer: tap to pause, hold to reset"><span id="present-elapsed">0:00</span><small id="present-clock"></small></button>
-    <button class="present-pill accent" id="present-start">Start</button>
-  </div>
-  <button class="present-next" id="present-next" aria-label="Next slide"><svg class="glyph"><use href="#g-arrow-right"/></svg><span>Next</span></button>
-  <div class="present-row">
-    <button class="present-key" id="present-previous" aria-label="Previous slide"><svg class="glyph"><use href="#g-arrow-left"/></svg><span>Back</span></button>
-    <button class="present-laser" id="present-laser" aria-label="Hold for laser pointer"><span class="laser-dot"></span><span id="present-laser-label">Hold &amp; aim</span></button>
-    <button class="present-key" id="present-black" aria-label="Black screen"><svg class="glyph"><use href="#g-moon"/></svg><span>Black</span></button>
-  </div>
-  <div class="present-styles" role="radiogroup" aria-label="Laser style">
-    <button role="radio" data-laser-style="dot" aria-checked="true">Laser dot</button>
+  <header class="navigation">
+    <button class="bar-button" id="present-close" aria-label="Leave presentation mode"><svg class="glyph"><use href="#g-back"/></svg></button>
+    <div class="device" id="present-device"><strong>Presentation</strong><span><i></i><span id="present-status">Ready</span><span class="latency" id="present-clock"></span></span></div>
+    <button class="bar-button" id="present-reset" aria-label="Reset timer"><svg class="glyph"><use href="#g-reset"/></svg></button>
+  </header>
+  <div class="segmented two" id="present-styles" role="radiogroup" aria-label="Laser style">
+    <span class="segment-thumb"></span>
+    <button role="radio" data-laser-style="dot" aria-checked="true">Laser Dot</button>
     <button role="radio" data-laser-style="spotlight" aria-checked="false">Spotlight</button>
+  </div>
+  <div class="surface present-surface" id="present-next" role="button" aria-label="Next slide">
+    <div class="present-area">
+      <span class="present-elapsed" id="present-elapsed">0:00</span>
+      <span class="touch-title" id="present-title">Tap for Next Slide</span>
+      <span class="touch-hint">Swipe right to go back</span>
+    </div>
+  </div>
+  <div class="keys present-keys">
+    <button class="labelled" id="present-previous" aria-label="Previous slide"><span class="key"><svg class="glyph"><use href="#g-arrow-left"/></svg></span><small>Back</small></button>
+    <button class="labelled present-laser" id="present-laser" aria-label="Hold and aim for the laser"><span class="key"><svg class="glyph"><use href="#g-laser"/></svg></span><small>Hold to Aim</small></button>
+    <button class="labelled" id="present-black" aria-label="Black screen"><span class="key"><svg class="glyph"><use href="#g-moon"/></svg></span><small>Black</small></button>
+    <button class="labelled" id="present-start" aria-label="Start slideshow"><span class="key"><svg class="glyph"><use href="#g-play-circle" id="present-start-icon"/></svg></span><small id="present-start-label">Start</small></button>
   </div>
 </section>
 
