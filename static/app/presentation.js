@@ -3,15 +3,14 @@ const presentDevice = document.getElementById("present-device");
 const presentStatus = document.getElementById("present-status");
 const presentClock = document.getElementById("present-clock");
 const presentElapsed = document.getElementById("present-elapsed");
-const presentSurface = document.getElementById("present-next");
+const presentLaser = document.getElementById("present-laser");
+const presentLaserLabel = document.getElementById("present-laser-label");
 const presentStart = document.getElementById("present-start");
 const presentStartIcon = document.getElementById("present-start-icon");
 const presentStartLabel = document.getElementById("present-start-label");
-const presentLaser = document.getElementById("present-laser");
 const presentBlack = document.getElementById("present-black");
 const presentStyles = document.getElementById("present-styles");
 const LASER_FINGER_GAIN = 0.0035;
-const SWIPE_BACK_PX = 60;
 let presenting = false;
 let slideshowRunning = false;
 let timerStartedAt = null;
@@ -25,7 +24,6 @@ let laserQueued = false;
 let laserFinger = null;
 let laserWarned = false;
 let blackScreen = false;
-let surfaceTouch = null;
 
 function formatElapsed(milliseconds) {
   const totalSeconds = Math.floor(milliseconds / 1000);
@@ -41,10 +39,10 @@ function elapsedMs() {
 
 function renderStatus() {
   presentElapsed.textContent = formatElapsed(elapsedMs());
-  const paused = timerStartedAt === null && timerBankedMs > 0;
-  presentElapsed.classList.toggle("paused", paused);
+  const ended = timerStartedAt === null && timerBankedMs > 0;
+  presentElapsed.classList.toggle("paused", ended);
   presentDevice.classList.toggle("live", slideshowRunning);
-  presentStatus.textContent = slideshowRunning ? (paused ? "Paused" : "Presenting") : "Ready";
+  presentStatus.textContent = slideshowRunning ? "Presenting" : (ended ? "Ended" : "Ready");
   presentClock.textContent = ` · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
@@ -88,7 +86,7 @@ function closePresentation() {
   refreshPadState();
 }
 
-function bindKey(element, action) {
+function bindPressAction(element, action) {
   element.addEventListener("pointerdown", event => {
     event.preventDefault();
     element.classList.add("pressed");
@@ -97,11 +95,6 @@ function bindKey(element, action) {
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach(type => element.addEventListener(type, () => element.classList.remove("pressed")));
   element.addEventListener("contextmenu", event => event.preventDefault());
-}
-
-function flashSurface() {
-  presentSurface.classList.add("pressed");
-  setTimeout(() => presentSurface.classList.remove("pressed"), 160);
 }
 
 function nextSlide() {
@@ -164,8 +157,7 @@ function startLaser(event) {
   laserY = 0.5;
   laserFinger = { x: event.clientX, y: event.clientY };
   presentLaser.classList.add("active");
-  presentSurface.classList.add("aiming");
-  document.getElementById("present-title").textContent = laserStyle === "spotlight" ? "Aim the Spotlight" : "Aim the Laser";
+  presentLaserLabel.textContent = laserStyle === "spotlight" ? "Aim the Spotlight" : "Aim the Laser";
   haptic();
   queueLaser();
 }
@@ -175,8 +167,7 @@ function stopLaser() {
   laserActive = false;
   laserFinger = null;
   presentLaser.classList.remove("active");
-  presentSurface.classList.remove("aiming");
-  document.getElementById("present-title").textContent = "Tap for Next Slide";
+  presentLaserLabel.textContent = "Hold for Laser";
   send({ type: "laserOff" });
 }
 
@@ -200,24 +191,9 @@ presentLaser.addEventListener("pointermove", event => {
 ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => presentLaser.addEventListener(type, stopLaser));
 presentLaser.addEventListener("contextmenu", event => event.preventDefault());
 
-presentSurface.addEventListener("pointerdown", event => {
-  event.preventDefault();
-  surfaceTouch = { x: event.clientX, y: event.clientY };
-});
-presentSurface.addEventListener("pointerup", event => {
-  if (!surfaceTouch) return;
-  const travelX = event.clientX - surfaceTouch.x;
-  const travelY = event.clientY - surfaceTouch.y;
-  surfaceTouch = null;
-  haptic();
-  flashSurface();
-  if (travelX > SWIPE_BACK_PX && Math.abs(travelX) > Math.abs(travelY)) previousSlide();
-  else nextSlide();
-});
-presentSurface.addEventListener("pointercancel", () => { surfaceTouch = null; });
-
-bindKey(document.getElementById("present-previous"), previousSlide);
-bindKey(presentBlack, toggleBlack);
+bindPressAction(document.getElementById("present-next"), nextSlide);
+bindPressAction(document.getElementById("present-previous"), previousSlide);
+bindPressAction(presentBlack, toggleBlack);
 
 presentStart.addEventListener("click", () => {
   haptic();

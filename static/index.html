@@ -203,16 +203,11 @@
     <button role="radio" data-laser-style="dot" aria-checked="true">Laser Dot</button>
     <button role="radio" data-laser-style="spotlight" aria-checked="false">Spotlight</button>
   </div>
-  <div class="surface present-surface" id="present-next" role="button" aria-label="Next slide">
-    <div class="present-area">
-      <span class="present-elapsed" id="present-elapsed">0:00</span>
-      <span class="touch-title" id="present-title">Tap for Next Slide</span>
-      <span class="touch-hint">Swipe right to go back</span>
-    </div>
-  </div>
-  <div class="keys present-keys">
-    <button class="labelled" id="present-previous" aria-label="Previous slide"><span class="key"><svg class="glyph"><use href="#g-arrow-left"/></svg></span><small>Back</small></button>
-    <button class="labelled present-laser" id="present-laser" aria-label="Hold and aim for the laser"><span class="key"><svg class="glyph"><use href="#g-laser"/></svg></span><small>Hold to Aim</small></button>
+  <p class="present-elapsed" id="present-elapsed" aria-label="Elapsed time">0:00</p>
+  <button class="present-laser" id="present-laser" aria-label="Hold for laser"><svg class="glyph"><use href="#g-laser"/></svg><span id="present-laser-label">Hold for Laser</span></button>
+  <button class="present-next" id="present-next" aria-label="Next slide"><svg class="glyph"><use href="#g-arrow-right"/></svg><span>Next</span></button>
+  <button class="present-back" id="present-previous" aria-label="Previous slide"><svg class="glyph"><use href="#g-arrow-left"/></svg><span>Back</span></button>
+  <div class="present-keys">
     <button class="labelled" id="present-black" aria-label="Black screen"><span class="key"><svg class="glyph"><use href="#g-moon"/></svg></span><small>Black</small></button>
     <button class="labelled" id="present-start" aria-label="Start slideshow"><span class="key"><svg class="glyph"><use href="#g-play-circle" id="present-start-icon"/></svg></span><small id="present-start-label">Start</small></button>
   </div>
