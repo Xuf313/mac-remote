@@ -54,6 +54,7 @@ const BUILTIN_ACTIONS = {
   record: { label: "Record Screen", icon: "record", run: shortcutKey("record_screen") },
   stopRecording: { label: "Stop Recording", icon: "stop", run: shortcutKey("stop_recording") },
   lock: { label: "Lock Screen", icon: "lock", run: () => send({ type: "combo", key: "q", modifiers: ["control", "command"] }) },
+  presentation: { label: "Presentation Mode", icon: "play-circle", onClick: true, run: () => openPresentation() },
 };
 const MEDIA_ACTIONS = {
   play_pause: { label: "Play / Pause", icon: "play-pause" },

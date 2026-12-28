@@ -92,6 +92,7 @@
   <span class="segment-thumb"></span>
   <button role="tab" data-mode="point" aria-selected="true">Point</button>
   <button role="tab" data-mode="trackpad" aria-selected="false">Trackpad</button>
+  <button role="tab" id="present-tab" aria-selected="false">Present</button>
 </div>
 
 <div class="banner" id="slow-banner" hidden><div><b id="slow-banner-title">Slow connection</b><span>Trackpad works better at this delay.</span></div><button id="slow-banner-switch">Switch</button></div>
@@ -189,6 +190,24 @@
 
 <div class="notice" id="notice" role="status"></div>
 
+<section class="present" id="present" hidden aria-label="Presentation">
+  <div class="present-top">
+    <button class="present-pill" id="present-close">Done</button>
+    <button class="present-timer" id="present-timer" aria-label="Timer: tap to pause, hold to reset"><span id="present-elapsed">0:00</span><small id="present-clock"></small></button>
+    <button class="present-pill accent" id="present-start">Start</button>
+  </div>
+  <button class="present-next" id="present-next" aria-label="Next slide"><svg class="glyph"><use href="#g-arrow-right"/></svg><span>Next</span></button>
+  <div class="present-row">
+    <button class="present-key" id="present-previous" aria-label="Previous slide"><svg class="glyph"><use href="#g-arrow-left"/></svg><span>Back</span></button>
+    <button class="present-laser" id="present-laser" aria-label="Hold for laser pointer"><span class="laser-dot"></span><span id="present-laser-label">Hold &amp; aim</span></button>
+    <button class="present-key" id="present-black" aria-label="Black screen"><svg class="glyph"><use href="#g-moon"/></svg><span>Black</span></button>
+  </div>
+  <div class="present-styles" role="radiogroup" aria-label="Laser style">
+    <button role="radio" data-laser-style="dot" aria-checked="true">Laser dot</button>
+    <button role="radio" data-laser-style="spotlight" aria-checked="false">Spotlight</button>
+  </div>
+</section>
+
 <section class="viewer" id="viewer" hidden aria-label="Mac screen">
   <div class="viewer-stage" id="viewer-stage"></div>
   <div class="viewer-bar">
@@ -225,5 +244,6 @@
 <script src="/app/buttons.js"></script>
 <script src="/app/webrtc.js"></script>
 <script src="/app/viewer.js"></script>
+<script src="/app/presentation.js"></script>
 </body>
 </html>

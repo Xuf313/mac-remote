@@ -14,6 +14,7 @@ from aiohttp import WSMsgType, web
 
 import webrtc
 import widget
+from laser import DryRunLaser, LaserPointer
 from away import AlwaysAllowed, KeepAwake, ScreenPreview, ScreenRecordingPermission, ScreenStream
 from deck import DryRunDeck, MacDeck
 from now_playing import NowPlayingWatcher, image_content_type
@@ -42,6 +43,8 @@ ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
 APP_FILES_DIR = BASE_DIR / "static" / "app"
 SCREEN_STREAM_HELPER = BASE_DIR / "bin" / "screen-stream"
+LASER_HELPER = BASE_DIR / "bin" / "laser-overlay"
+BROWSER_APPS = {"Safari", "Google Chrome", "Chrome", "Arc", "Dia", "Firefox", "Microsoft Edge", "Brave Browser", "Opera", "Vivaldi"}
 MAX_SDP_CHARACTERS = 20000
 TAILSCALE_CHECK_SECONDS = 60
 MAX_ACTION_CHARACTERS = 2000
@@ -137,7 +140,19 @@ async def broadcast_now_playing(connections, info):
             connections.discard(connection)
 
 
-def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER, screen_permission=None, control=None):
+def presentation_start_keys(app_name):
+    if app_name == "Keynote":
+        return "p", ["option", "command"]
+    if app_name in ("Microsoft PowerPoint", "PowerPoint"):
+        return "return", ["command", "shift"]
+    if app_name in BROWSER_APPS:
+        return "return", ["command"]
+    if app_name == "Preview":
+        return "f", ["command", "shift"]
+    return "f", ["control", "command"]
+
+
+def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREEN_STREAM_HELPER, screen_permission=None, control=None, laser=None):
     handlers = build_dispatch(controller)
     watcher = NowPlayingWatcher(ARTWORK_FILE, broadcast_now_playing)
     keep_awake = KeepAwake()
@@ -149,6 +164,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
     connections = set()
 
     control = control or ControlChannel()
+    laser = laser or LaserPointer(LASER_HELPER)
 
     async def announce_update(summary):
         control.publish(about=summary)
@@ -365,6 +381,12 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         elif action == "find":
             results = await deck.find(str(message.get("query", ""))[:MAX_QUERY_CHARACTERS])
             await connection.send_json({"type": "findResults", "id": message.get("id"), "results": results})
+        elif action == "startPresentation":
+            front = await deck.front_app()
+            app_name = (front or {}).get("name", "")
+            key, modifiers = presentation_start_keys(app_name)
+            controller.press_combo(key, modifiers)
+            await connection.send_json({"type": "presentationStarted", "app": app_name})
         elif action == "listShortcuts":
             await connection.send_json({"type": "shortcuts", "names": await deck.list_shortcuts()})
         elif action == "runShortcut":
@@ -416,6 +438,11 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                 elif message["type"] == "rtcOffer":
                     background_tasks.add(asyncio.create_task(handle_away_message(connection, message)))
                     background_tasks.difference_update({task for task in background_tasks if task.done()})
+                elif message["type"] == "laser":
+                    if not await laser.show(unit_interval(message["x"]), unit_interval(message["y"]), str(message.get("style", "dot"))):
+                        await connection.send_json({"type": "laserUnavailable"})
+                elif message["type"] == "laserOff":
+                    laser.hide()
                 elif message["type"] in ("ping", "keepAwake", "preview", "previewReady", "previewKeyframe", "videoAck", "rtcClose"):
                     await handle_away_message(connection, message)
                 else:
@@ -424,6 +451,8 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
                 log.exception("Could not handle a %s message", message.get("type") if isinstance(message, dict) else "malformed")
         connections.discard(connection)
         control.publish(connections=len(connections))
+        if not connections:
+            laser.hide()
         watcher.unsubscribe(connection)
         preview.unsubscribe(connection)
         stream.unsubscribe(connection)
@@ -557,6 +586,7 @@ def main():
         None if arguments.dry_run else SCREEN_STREAM_HELPER,
         AlwaysAllowed() if arguments.dry_run else None,
         control,
+        DryRunLaser() if arguments.dry_run else None,
     )
     app.on_startup.append(control.start)
     app.on_startup.extend(app_startup_tasks)

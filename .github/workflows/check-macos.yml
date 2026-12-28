@@ -21,7 +21,9 @@ jobs:
             -framework Foundation -framework ScreenCaptureKit -framework VideoToolbox \
             -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework QuartzCore
           clang -O2 -Wall -o mac-remote-opener launcher/open.c
-          file mac-remote-launcher screen-stream mac-remote-opener
+          clang -O2 -Wall -fobjc-arc -o laser-overlay launcher/laser.m -framework Cocoa
+          file mac-remote-launcher screen-stream mac-remote-opener laser-overlay
+          printf 'dot\nshow 0.5 0.5\nspotlight\nshow 0.2 0.8\nhide\n' | ./laser-overlay && echo "laser overlay took commands and exited"
           HOME=/tmp/nobody ./mac-remote-opener && exit 1 || echo "opener without an install refuses, as it should"
       - name: Menu bar app starts, restarts and stops the server
         run: |

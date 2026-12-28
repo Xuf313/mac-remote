@@ -150,6 +150,18 @@ OPENER
   fi
 fi
 
+LASER_HELPER="$PROJECT_DIR/bin/laser-overlay"
+LASER_FINGERPRINT="$(shasum -a 256 launcher/laser.m | cut -c1-16)"
+if command -v clang >/dev/null && [ "$(cat "$LASER_HELPER.fingerprint" 2>/dev/null)" != "$LASER_FINGERPRINT" ]; then
+  mkdir -p "$PROJECT_DIR/bin"
+  if clang -O2 -fobjc-arc -o "$LASER_HELPER" launcher/laser.m -framework Cocoa 2>/dev/null; then
+    codesign --force --sign - --identifier "$BUNDLE_IDENTIFIER.laser" "$LASER_HELPER" >/dev/null 2>&1 || true
+    printf '%s' "$LASER_FINGERPRINT" > "$LASER_HELPER.fingerprint"
+  else
+    say "Could not build the laser pointer. Presentation mode works without it."
+  fi
+fi
+
 STREAM_HELPER="$PROJECT_DIR/bin/screen-stream"
 STREAM_FINGERPRINT="$(shasum -a 256 launcher/screen-stream.m | cut -c1-16)"
 if command -v clang >/dev/null && [ "$(cat "$STREAM_HELPER.fingerprint" 2>/dev/null)" != "$STREAM_FINGERPRINT" ]; then

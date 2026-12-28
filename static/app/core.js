@@ -83,6 +83,7 @@ let switchedForSlowConnection = false;
 let pausingNowPlayingOnPurpose = false;
 let noticeTimer = null;
 let screenWidth = 1512;
+let screenHeight = 982;
 let speedPercent = readStored("speedPercent", 50);
 let naturalScrolling = readStored("naturalScrolling", 1) === 1;
 let mode = readStored("trackpadMode", 0) === 1 ? "trackpad" : "point";
@@ -150,8 +151,11 @@ function connect() {
       const message = JSON.parse(event.data);
       lastHeardTime = Date.now();
       if (message.type === "about") renderAbout(message.about);
+      if (message.type === "laserUnavailable" && typeof laserUnavailable === "function") laserUnavailable();
+      if (message.type === "presentationStarted" && typeof presentationStarted === "function") presentationStarted(message.app);
       if (message.type === "screen" && message.width > 0) {
         screenWidth = message.width;
+        if (message.height > 0) screenHeight = message.height;
         if (message.height > 0) previewLayer.style.setProperty("--screen-ratio", String(message.width / message.height));
       }
       if (message.type === "pong") recordRoundTrip(message.sent);
@@ -224,6 +228,7 @@ function trackpadGain(fingerSpeed) {
 
 function pointerActive() {
   if (typeof viewerOpen !== "undefined" && viewerOpen) return false;
+  if (typeof presenting !== "undefined" && presenting) return false;
   if (typeof customizing !== "undefined" && customizing) return false;
   if (padTouch && padTouch.scrolling) return false;
   if (aimingFromDrag) return mode === "point";
@@ -263,6 +268,8 @@ window.addEventListener("deviceorientation", event => {
     pendingX -= (filteredYaw - lastFilteredYaw) * gain;
     pendingY -= (filteredPitch - lastFilteredPitch) * gain;
     flushMovement();
+  } else if (lastFilteredYaw !== null && typeof aimLaser === "function") {
+    aimLaser(filteredYaw - lastFilteredYaw, filteredPitch - lastFilteredPitch);
   }
   lastFilteredYaw = filteredYaw;
   lastFilteredPitch = filteredPitch;

@@ -105,6 +105,13 @@ go back:
 | Open Website | Type an address or a search (recent list below); the pin adds that site as its own button |
 | Quit | Shows the app in front: quit it, or close its window |
 
+## Presentation mode
+
+Tap **Present** (next to Point and Trackpad) for a full-screen clicker: a big **Next** button, **Back**, **Black** screen,
+**Start/End** slideshow (the right shortcut for Keynote, PowerPoint, Google Slides in a browser, or Preview), and a timer
+with the time of day (tap to pause, hold to reset). Hold **Hold & aim** and point the iPhone to show a red laser dot, or a
+spotlight that dims the rest of the screen, on the Mac above your slides; you can also drag your finger on it.
+
 ## Customize every button
 
 Settings (•••) → **Customize Buttons** (or **Edit** on the Actions page). Everything wiggles; tap any button in the bar,
