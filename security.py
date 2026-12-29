@@ -74,6 +74,14 @@ def certificate_needs_renewal(certificate_file):
     return expires - datetime.datetime.now(datetime.timezone.utc) < datetime.timedelta(days=RENEW_BEFORE_DAYS)
 
 
+def is_ip_address(host):
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
 def ensure_certificate(state_dir, lan_ip, dns_names, extra_ips=()):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -84,10 +92,15 @@ def ensure_certificate(state_dir, lan_ip, dns_names, extra_ips=()):
     certificate_file = state_dir / "cert.pem"
     key_file = state_dir / "key.pem"
     signature_file = state_dir / "cert_hosts.txt"
-    signature = " ".join([CERTIFICATE_SCHEME, *sorted(dns_names), *sorted(extra_ips)])
     if all(path.exists() for path in (authority_file, certificate_file, key_file, signature_file)):
-        if signature_file.read_text() == signature and not certificate_needs_renewal(certificate_file):
-            return False
+        stored_scheme, _, stored_hosts = signature_file.read_text().partition(" ")
+        covered_hosts = set(stored_hosts.split())
+        if stored_scheme == CERTIFICATE_SCHEME and not certificate_needs_renewal(certificate_file):
+            if set(dns_names) | set(extra_ips) <= covered_hosts:
+                return False
+            dns_names = sorted(set(dns_names) | {host for host in covered_hosts if not is_ip_address(host)})
+            extra_ips = sorted(set(extra_ips) | {host for host in covered_hosts if is_ip_address(host)})
+    signature = " ".join([CERTIFICATE_SCHEME, *sorted(set(dns_names)), *sorted(set(extra_ips))])
 
     now = datetime.datetime.now(datetime.timezone.utc)
     valid_until = now + datetime.timedelta(days=LEAF_VALID_DAYS)
