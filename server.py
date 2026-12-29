@@ -39,6 +39,8 @@ KEY_FILE = STATE_DIR / "key.pem"
 CERT_HOSTS_FILE = STATE_DIR / "cert_hosts.txt"
 TOKEN_FILE = STATE_DIR / "token.txt"
 LOG_FILE = Path.home() / "Library" / "Logs" / "mac-remote.log"
+PID_FILE = STATE_DIR / "server.pid"
+STALE_SERVER_WAIT_SECONDS = 3
 ARTWORK_FILE = STATE_DIR / "artwork"
 INDEX_FILE = BASE_DIR / "static" / "index.html"
 APP_FILES_DIR = BASE_DIR / "static" / "app"
@@ -520,6 +522,26 @@ def restart_when_accessibility_granted(accessibility_granted):
     return start_watching
 
 
+def stop_stale_server():
+    try:
+        stale_pid = int(PID_FILE.read_text())
+    except (OSError, ValueError):
+        stale_pid = None
+    if stale_pid and stale_pid != os.getpid():
+        command = subprocess.run(["ps", "-o", "command=", "-p", str(stale_pid)], capture_output=True, text=True).stdout
+        if "server.py" in command:
+            log.info("Stopping an earlier server still running (pid %s)", stale_pid)
+            try:
+                os.kill(stale_pid, 15)
+            except ProcessLookupError:
+                pass
+            for _ in range(STALE_SERVER_WAIT_SECONDS * 10):
+                if subprocess.run(["ps", "-p", str(stale_pid)], capture_output=True).returncode != 0:
+                    break
+                subprocess.run(["sleep", "0.1"])
+    PID_FILE.write_text(str(os.getpid()))
+
+
 def main():
     parser = argparse.ArgumentParser(description="iPhone air-mouse remote for macOS")
     parser.add_argument("--port", type=int, default=8443)
@@ -591,6 +613,8 @@ def main():
     )
     app.on_startup.append(control.start)
     app.on_startup.extend(app_startup_tasks)
+    if not arguments.dry_run:
+        stop_stale_server()
     web.run_app(
         app,
         host=listen_addresses(),

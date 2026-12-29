@@ -49,7 +49,8 @@ class ControlChannel:
         while True:
             line = await reader.readline()
             if not line:
-                return
+                log.info("Menu bar app is gone, stopping")
+                os._exit(0)
             handler = self.handlers.get(line.decode("utf-8", "replace").strip())
             if handler is None:
                 continue
