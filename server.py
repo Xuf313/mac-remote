@@ -416,6 +416,7 @@ def build_app(controller, token, deck, preview_capture=None, stream_helper=SCREE
         screen_width, screen_height = controller.screen_size()
         await connection.send_json({"type": "screen", "width": screen_width, "height": screen_height})
         await connection.send_json({"type": "about", "about": updater.summary()})
+        updater.check_if_stale()
         connections.add(connection)
         control.publish(connections=len(connections))
         async for frame in connection:

@@ -1,4 +1,5 @@
 import asyncio
+import time
 import logging
 import os
 import plistlib
@@ -10,7 +11,8 @@ REPOSITORY = "Xuf313/mac-remote"
 LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 INSTALLER_URL = f"https://github.com/{REPOSITORY}/releases/download/{{version}}/install.sh"
 FIRST_CHECK_DELAY_SECONDS = 10
-CHECK_INTERVAL_SECONDS = 6 * 60 * 60
+CHECK_INTERVAL_SECONDS = 30 * 60
+CHECK_ON_CONNECT_SECONDS = 5 * 60
 UPDATE_TIMEOUT_SECONDS = 4 * 60
 VERSION_PATTERN = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 UPDATE_LABEL = "com.mac-remote.update"
@@ -43,6 +45,7 @@ class Updater:
         self.failed = None
         self.check_task = None
         self.watch_task = None
+        self.last_check = 0.0
 
     def read_version(self):
         try:
@@ -77,8 +80,14 @@ class Updater:
             await self.check()
             await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
+    def check_if_stale(self):
+        if version_numbers(self.current) is not None and time.monotonic() - self.last_check > CHECK_ON_CONNECT_SECONDS:
+            asyncio.create_task(self.check())
+
     async def check(self):
         from aiohttp import ClientError, ClientSession, ClientTimeout
+
+        self.last_check = time.monotonic()
 
         try:
             async with ClientSession(timeout=ClientTimeout(total=20), headers={"User-Agent": "mac-remote-update-check"}) as session:
